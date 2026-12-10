@@ -1,0 +1,1218 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<title>Rota2 · Tibard</title>
+<!--
+  Rota2 — Tibard holidays, absence and rota (replaces RotaOne)
+  Single-file app for GitHub Pages. Shared data is one JSON file in a private
+  GitHub repo (data/rota2.json), read and written through the GitHub Contents API
+  with a fine-grained token. With no token the app runs in demo mode (this browser only).
+
+  Changelog
+  v0.3  2026-12-10  Renamed Rota2. Shared data via a private GitHub data repo, share link for
+                    managers, name + PIN sign-in, first-run setup, change/reset PIN, auto refresh.
+  v0.2  2026-09-16  Prototype (Tibard Leave Planner): my leave, approvals, rota, reports, staff, settings.
+-->
+<style>
+:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;padding:0}
+img{max-width:100%}
+/* Palette matched to the Tibard Costing Calculator */
+:root{
+  --navy:#1F3864; --navy2:#2A4A80; --steel:#5B7BA6; --gold:#C9A24B; --gold-ink:#22262E;
+  --bg:#F4F6F9; --surface:#FFFFFF; --surface-2:#F7F9FC; --ink:#1C2431; --muted:#6B7686; --line:#DFE4EC;
+  --accent:#1F3864; --accent-ink:#FFFFFF; --accent-soft:#E3E9F3;
+  --hol:#2F6DB5; --hol-soft:#DFEAF7; --sick:#C0392B; --sick-soft:#F7E1DE;
+  --ber:#6E4C9A; --ber-soft:#ECE4F5; --unp:#5A6474; --unp-soft:#E6EAF0;
+  --bh:#8A6A1F; --bh-soft:#F5ECD6; --ok:#1E7E46; --ok-soft:#DDF0E4; --bad:#C0392B; --bad-soft:#F7E1DE;
+  --warn:#C2600A; --warn-soft:#FCEBD9; --shadow:0 10px 30px rgba(31,56,100,.16);
+  --hdr:#1F3864; --hdr-ink:#FFFFFF;
+  --display:"Segoe UI",Arial,sans-serif;
+  --body:"Segoe UI",Arial,sans-serif;
+  --mono:Consolas,"Cascadia Mono",ui-monospace,Menlo,monospace;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:15px;line-height:1.5}
+button,input,select,textarea{font:inherit;color:inherit}
+h1,h2,h3{font-family:var(--display);line-height:1.2;margin:0;text-wrap:balance}
+h2{font-size:22px;font-weight:600;color:var(--ink)}
+h3{font-size:16px;font-weight:700}
+.wrap{max-width:1120px;margin:0 auto;padding-inline:16px}
+.muted{color:var(--muted)}
+.small{font-size:13px}
+.mono{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.eyebrow{font-size:11px;letter-spacing:.09em;text-transform:uppercase;color:var(--muted);font-weight:600}
+
+/* header */
+.top{background:var(--hdr);color:var(--hdr-ink);border-bottom:3px solid var(--gold)}
+.top .wrap{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-block:12px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:10px}
+.logo{background:#fff;color:#1F3864;border-radius:6px;padding:5px 10px;font-weight:800;letter-spacing:.14em;font-size:14px;line-height:1;flex:none;display:flex;align-items:center}
+.logo img{height:20px;display:block}
+.brand h1{font-size:19px;font-weight:600;letter-spacing:.3px}
+.brand .sub{font-size:12px;color:rgba(255,255,255,.72);line-height:1.2}
+.who{display:flex;align-items:center;gap:10px;font-size:13px;flex-wrap:wrap}
+.who select{max-width:210px;background:rgba(255,255,255,.08);color:#fff;border-color:rgba(255,255,255,.35)}
+.who select option{color:#1C2431;background:#fff}
+.who label.muted{color:rgba(255,255,255,.72);white-space:nowrap}
+@media (max-width:480px){.who label{display:none}.who{width:100%;justify-content:space-between}}
+.demo-pill{font-size:11px;padding:2px 8px;border-radius:99px;background:var(--gold);color:var(--gold-ink);font-weight:600;white-space:nowrap}
+.sync{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:rgba(255,255,255,.8);white-space:nowrap}
+.sdot{width:8px;height:8px;border-radius:99px;background:#9aa7ba;display:inline-block}
+.sdot.s-ok{background:#5CC98A}.sdot.s-busy{background:var(--gold)}.sdot.s-err{background:#F08B7F}
+.lnk{background:none;border:0;color:#fff;text-decoration:underline;cursor:pointer;padding:2px 0;font-size:13px}
+.icon-btn.hdr{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.35);color:#fff;width:32px;height:32px;font-size:16px}
+
+/* nav */
+.nav{position:fixed;left:0;right:0;bottom:0;z-index:30;background:var(--surface);border-top:1px solid var(--line);
+  display:flex;justify-content:space-around;padding:6px 4px calc(6px + env(safe-area-inset-bottom,0px))}
+.nav button{background:none;border:0;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px;font-weight:600;
+  color:var(--muted);padding:4px 6px;border-radius:8px;cursor:pointer;position:relative;min-width:54px}
+.nav button svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.nav button[aria-current="page"]{color:var(--accent)}
+.badge{position:absolute;top:0;right:8px;background:var(--bad);color:#fff;font-size:10px;border-radius:99px;min-width:17px;height:17px;display:grid;place-items:center;padding:0 4px}
+main{padding-block:20px 110px}
+@media (min-width:760px){
+  .nav{position:static;border:0;border-bottom:1px solid var(--line);justify-content:flex-start;gap:4px;padding:0 max(16px,calc((100% - 1088px)/2))}
+  .nav button{flex-direction:row;font-size:14px;gap:7px;padding:12px 12px;border-radius:0;border-bottom:3px solid transparent}
+  .nav button svg{width:18px;height:18px}
+  .nav button[aria-current="page"]{border-bottom:3px solid var(--gold)}
+  .badge{position:static}
+  main{padding-block:28px 60px}
+}
+
+/* layout pieces */
+.stack{display:flex;flex-direction:column;gap:16px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.between{justify-content:space-between}
+.grid2{display:grid;gap:16px;grid-template-columns:1fr}
+@media (min-width:900px){.grid2{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr)}}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px}
+.panel.flush{padding:0;overflow:hidden}
+.panel.narrow{max-width:440px;margin:24px auto;width:100%}
+.list{list-style:none;margin:0;padding:0}
+.list li{padding:12px 16px;border-top:1px solid var(--line);display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;justify-content:space-between}
+.list li:first-child{border-top:0}
+.list .grow{flex:1 1 200px;min-width:0}
+.empty{padding:22px 16px;color:var(--muted);text-align:center}
+
+/* buttons & inputs */
+.btn{border:1px solid var(--line);background:var(--surface);border-radius:9px;padding:9px 14px;font-weight:600;cursor:pointer;white-space:nowrap}
+.btn:hover{background:var(--surface-2)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.btn.primary:hover{filter:brightness(1.08)}
+.btn.ok{background:var(--ok);border-color:var(--ok);color:#fff}
+.btn.danger{color:var(--bad);border-color:var(--bad)}
+.btn.danger.armed{background:var(--bad);color:#fff}
+.btn.sm{padding:5px 10px;font-size:13px}
+.btn.big{padding:13px 18px;font-size:16px;width:100%}
+.icon-btn{border:1px solid var(--line);background:var(--surface);border-radius:8px;width:36px;height:36px;cursor:pointer;font-size:18px;line-height:1}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+input,select,textarea{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:9px 10px;font-size:16px;width:100%}
+input[type=checkbox]{width:18px;height:18px;accent-color:var(--accent)}
+.field{display:flex;flex-direction:column;gap:5px}
+.field > span{font-size:13px;font-weight:600}
+.field small{color:var(--muted);font-size:12px}
+.form{display:grid;gap:12px;grid-template-columns:1fr 1fr}
+.form .full{grid-column:1/-1}
+@media (max-width:480px){.form{grid-template-columns:1fr}}
+.seg{display:flex;border:1px solid var(--line);border-radius:9px;overflow:hidden}
+.seg button{flex:1;border:0;background:var(--surface);padding:9px 6px;font-weight:600;cursor:pointer;border-left:1px solid var(--line)}
+.seg button:first-child{border-left:0}
+.seg button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
+.pin-in{font-family:var(--mono);font-size:22px;letter-spacing:8px;text-align:center}
+
+/* pills */
+.pill{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:600;padding:2px 9px;border-radius:99px;white-space:nowrap}
+.p-pending{background:var(--warn-soft);color:var(--warn)}
+.p-approved{background:var(--ok-soft);color:var(--ok)}
+.p-declined{background:var(--bad-soft);color:var(--bad)}
+.p-cancelled{background:var(--unp-soft);color:var(--unp)}
+.t-H{background:var(--hol-soft);color:var(--hol)}
+.t-S{background:var(--sick-soft);color:var(--sick)}
+.t-B{background:var(--ber-soft);color:var(--ber)}
+.t-U{background:var(--unp-soft);color:var(--unp)}
+.t-BH{background:var(--bh-soft);color:var(--bh)}
+.t-A{background:var(--unp-soft);color:var(--unp)}
+.t-W{background:transparent;color:var(--muted)}
+
+/* allowance */
+.allow{display:flex;flex-direction:column;gap:14px}
+.big-num{font-family:var(--display);font-weight:700;color:var(--accent);font-size:52px;line-height:1;letter-spacing:-.01em}
+.big-num small{font-size:20px;font-weight:600;color:var(--muted);margin-left:6px;}
+.bar{display:flex;height:12px;border-radius:99px;overflow:hidden;background:var(--surface-2);border:1px solid var(--line)}
+.bar i{display:block;height:100%}
+.bar .b-taken{background:var(--hol)}
+.bar .b-booked{background:color-mix(in srgb,var(--hol) 45%,var(--surface))}
+.bar .b-bh{background:var(--bh)}
+.bar .b-pend{background:repeating-linear-gradient(135deg,var(--warn) 0 3px,transparent 3px 6px)}
+.kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px 16px}
+.kv div{display:flex;flex-direction:column}
+.kv b{font-family:var(--mono);font-size:15px;font-variant-numeric:tabular-nums}
+.kv span{font-size:12px;color:var(--muted);display:flex;align-items:center;gap:6px}
+.dot{width:9px;height:9px;border-radius:3px;display:inline-block;flex:none}
+.explain{font-size:12.5px;color:var(--muted);background:var(--surface-2);border-radius:8px;padding:9px 11px;line-height:1.45}
+
+/* rota */
+.rota-scroll{overflow-x:auto;background:var(--surface);border:1px solid var(--line);border-radius:12px;-webkit-overflow-scrolling:touch}
+table.rota{border-collapse:separate;border-spacing:0;font-size:12px}
+.rota th,.rota td{border-bottom:1px solid var(--line);padding:0}
+.rota thead th{font-weight:600;color:var(--muted);height:40px;text-align:center;min-width:32px;line-height:1.1;font-size:11px}
+.rota thead th b{display:block;color:var(--ink);font-family:var(--mono);font-size:12px}
+.rota th.wk{background:var(--surface-2)}
+.rota th.today{background:var(--gold);color:var(--gold-ink)}
+.rota th.today b{color:var(--gold-ink)}
+.rota .nm{position:sticky;left:0;z-index:2;background:var(--surface);text-align:left;padding:4px 10px;min-width:150px;max-width:150px;border-right:1px solid var(--line)}
+.rota .nm b{display:block;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rota .nm span{font-size:11px;color:var(--muted);white-space:nowrap}
+.rota td.c{height:38px;min-width:32px;border-left:1px solid color-mix(in srgb,var(--line) 55%,transparent)}
+.cell{width:100%;height:100%;border:0;display:grid;place-items:center;font-family:var(--mono);font-weight:600;font-size:11px;background:transparent;padding:0}
+button.cell{cursor:pointer}
+button.cell:hover{box-shadow:inset 0 0 0 2px var(--accent)}
+.cell.t-OFF,.cell.t-NA{background:repeating-linear-gradient(135deg,transparent 0 5px,color-mix(in srgb,var(--line) 70%,transparent) 5px 6px)}
+.cell.t-NA{opacity:.5}
+.cell.pend{box-shadow:inset 0 0 0 2px var(--warn);color:var(--warn)}
+.legend{display:flex;flex-wrap:wrap;gap:8px 14px;font-size:12px;color:var(--muted)}
+.legend span{display:flex;align-items:center;gap:6px}
+.sw{width:20px;height:16px;border-radius:4px;display:grid;place-items:center;font-family:var(--mono);font-size:10px;font-weight:600}
+.sw.off{background:repeating-linear-gradient(135deg,transparent 0 4px,var(--line) 4px 5px);border:1px solid var(--line)}
+.sw.pend{box-shadow:inset 0 0 0 2px var(--warn)}
+
+/* tables */
+.tbl-scroll{overflow-x:auto}
+table.tbl{border-collapse:collapse;width:100%;font-size:13.5px}
+.tbl th{background:var(--surface-2);text-align:left;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-weight:600;padding:10px 12px;border-bottom:1px solid var(--line);white-space:nowrap}
+.tbl td{padding:10px 12px;border-bottom:1px solid var(--line);white-space:nowrap}
+.tbl td.num,.tbl th.num{text-align:right;font-family:var(--mono);font-variant-numeric:tabular-nums}
+.tbl tr.click{cursor:pointer}
+.tbl tr.click:hover td{background:var(--surface-2)}
+.tbl tfoot td{font-weight:700;border-bottom:0}
+.zero{color:color-mix(in srgb,var(--muted) 55%,transparent)}
+
+/* request cards */
+.req{display:flex;flex-direction:column;gap:10px}
+.req .meta{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--muted)}
+.clash{font-size:13px;border-radius:8px;padding:8px 10px;background:var(--warn-soft);color:var(--warn)}
+.clash.fine{background:var(--ok-soft);color:var(--ok)}
+.shift-list li{padding:9px 16px}
+.shift-time{font-family:var(--mono);font-size:13px}
+
+/* sheet */
+.sheet-wrap{position:fixed;inset:0;z-index:60;background:rgba(8,16,13,.5);display:flex;align-items:flex-end;justify-content:center}
+.sheet{background:var(--surface);width:100%;max-width:560px;max-height:92%;overflow:auto;border-radius:18px 18px 0 0;
+  padding:18px 16px calc(20px + env(safe-area-inset-bottom,0px));box-shadow:var(--shadow)}
+.sheet.wide{max-width:760px}
+.sheet .grab{width:40px;height:4px;border-radius:9px;background:var(--line);margin:0 auto 12px}
+.sheet-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:14px}
+@media (min-width:760px){.sheet-wrap{align-items:center}.sheet{border-radius:14px;padding:22px}.sheet .grab{display:none}}
+.type-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:8px}
+.type-grid button{border:1.5px solid transparent;border-radius:10px;padding:12px 8px;font-weight:700;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:2px}
+.type-grid button.t-W{background:var(--surface-2);color:var(--ink)}
+.type-grid button[aria-pressed="true"]{border-color:currentColor;box-shadow:0 0 0 2px currentColor inset}
+.type-grid button small{font-family:var(--mono);font-size:11px;opacity:.8}
+.pat{display:grid;grid-template-columns:auto 1fr 1fr 70px 52px;gap:6px 8px;align-items:center;font-size:13px}
+.pat .h{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+.pat input[type=time],.pat input[type=number]{padding:6px;font-size:15px}
+.pat label{display:flex;gap:6px;align-items:center;font-weight:600;min-width:62px}
+@media (max-width:420px){.pat{grid-template-columns:auto 1fr 1fr 52px}.pat .hrs{display:none}}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.cal .dh{font-size:11px;text-align:center;color:var(--muted);font-weight:600;padding-bottom:2px}
+.cal button{height:44px;border:0;border-radius:8px;background:var(--surface-2);font-family:var(--mono);font-weight:600;font-size:14px;cursor:pointer;color:var(--ink)}
+.cal button:hover:not(:disabled){box-shadow:inset 0 0 0 2px var(--hol)}
+.cal button:disabled{cursor:not-allowed;color:var(--muted);background:repeating-linear-gradient(135deg,transparent 0 5px,color-mix(in srgb,var(--line) 60%,transparent) 5px 6px);opacity:.75}
+.cal button.bh:disabled{background:var(--bh-soft);color:var(--bh);opacity:1}
+.cal button.booked:disabled{box-shadow:inset 0 -3px 0 var(--hol)}
+.cal button.inr{background:var(--hol-soft);color:var(--hol)}
+.cal button.inr:disabled{opacity:.6}
+.cal button.end{background:var(--hol);color:var(--surface)}
+.cal button.today{outline:2px solid var(--gold);outline-offset:-1.5px}
+.sw.cal-off{background:repeating-linear-gradient(135deg,transparent 0 4px,var(--line) 4px 5px);border:1px solid var(--line)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.preview{border-radius:10px;padding:12px;background:var(--surface-2);font-size:14px}
+.preview.err{background:var(--bad-soft);color:var(--bad)}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(84px + env(safe-area-inset-bottom,0px));z-index:80;background:var(--ink);color:var(--bg);
+  padding:10px 16px;border-radius:10px;font-weight:600;font-size:14px;box-shadow:var(--shadow);max-width:calc(100% - 32px)}
+@media (min-width:760px){.toast{bottom:24px}}
+.note-box{border-left:3px solid var(--accent);padding:10px 12px;background:var(--accent-soft);border-radius:0 8px 8px 0;font-size:13px}
+@media print{
+  .top,.nav,.no-print{display:none!important}
+  body{background:#fff;color:#000}
+  .panel{border:0;padding:0}
+  main{padding:0}
+}
+@media (prefers-reduced-motion:no-preference){.sheet{animation:up .18s ease-out}@keyframes up{from{transform:translateY(24px)}}}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="sheet" class="sheet-wrap" hidden><div class="sheet" id="sheet-box" role="dialog" aria-modal="true"><div class="grab"></div><div id="sheet-body"></div></div></div>
+<div id="toast" class="toast" role="status" hidden></div>
+
+<script>
+(function(){
+"use strict";
+var VERSION='0.3';
+/* ---------- defaults (change DATA_REPO to your private data repo) ---------- */
+var DEFAULTS={DATA_REPO:'Luke5446/rota2-data',BRANCH:'main',PATH:'data/rota2.json',REFRESH_MS:5*60*1000};
+var TIBARD_LOGO='data:image/jpeg;base64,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';
+/* demo-mode storage keys (kept from the prototype) */
+var KEY='tibard-leave-demo-v2', UIKEY='tibard-leave-ui-v2';
+var LS={get:function(k){try{return localStorage.getItem('rota2.'+k)}catch(e){return null}},set:function(k,v){try{localStorage.setItem('rota2.'+k,v)}catch(e){}},del:function(k){try{localStorage.removeItem('rota2.'+k)}catch(e){}}};
+var SS={get:function(k){try{return sessionStorage.getItem('rota2.'+k)}catch(e){return null}},set:function(k,v){try{sessionStorage.setItem('rota2.'+k,v)}catch(e){}},del:function(k){try{sessionStorage.removeItem('rota2.'+k)}catch(e){}}};
+
+/* ---------- date helpers (UTC-safe) ---------- */
+var pad=function(n){return String(n).padStart(2,'0')};
+var nowD=new Date();
+var TODAY=nowD.getFullYear()+'-'+pad(nowD.getMonth()+1)+'-'+pad(nowD.getDate());
+function toD(s){var p=s.split('-').map(Number);return new Date(Date.UTC(p[0],p[1]-1,p[2]||1))}
+function toS(d){return d.getUTCFullYear()+'-'+pad(d.getUTCMonth()+1)+'-'+pad(d.getUTCDate())}
+function add(s,n){var d=toD(s);d.setUTCDate(d.getUTCDate()+n);return toS(d)}
+function dow(s){return toD(s).getUTCDay()}
+function dayDiff(a,b){return Math.round((toD(b)-toD(a))/864e5)}
+function dim(ym){var p=ym.split('-').map(Number);return new Date(Date.UTC(p[0],p[1],0)).getUTCDate()}
+function shiftMonth(ym,n){var d=toD(ym+'-01');d.setUTCMonth(d.getUTCMonth()+n);return toS(d).slice(0,7)}
+var MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+var MONL=['January','February','March','April','May','June','July','August','September','October','November','December'];
+var DAY=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+var ORDER=[1,2,3,4,5,6,0];
+function fd(s){return DAY[dow(s)]+' '+(+s.slice(8))+' '+MON[+s.slice(5,7)-1]}
+function fdy(s){return s?(+s.slice(8))+' '+MON[+s.slice(5,7)-1]+' '+s.slice(0,4):'—'}
+function frange(a,b){return a===b?fd(a):fd(a)+' – '+fd(b)}
+function monthLabel(ym){return MONL[+ym.slice(5)-1]+' '+ym.slice(0,4)}
+function esc(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+function num(n){return String(Math.round(n*100)/100)}
+function amt(n,u){return u==='hours'?num(n)+' hrs':num(n)+(Math.abs(n)===1?' day':' days')}
+function ceilHalf(x){return Math.ceil(x*2-1e-9)/2}
+function roundBy(x){var r=state.settings.rounding;if(r==='whole')return Math.ceil(x-1e-9);if(r==='none')return Math.round(x*10)/10;return ceilHalf(x)}
+function mins(t){var p=(t||'0:0').split(':').map(Number);return p[0]*60+(p[1]||0)}
+function hrs(p){return p?Math.max(0,(mins(p.e)-mins(p.s)-(+p.b||0))/60):0}
+function uid(){return Math.random().toString(36).slice(2,9)}
+function hhmm(){return new Date().toTimeString().slice(0,5)}
+function first(n){return String(n||'').split(' ')[0]}
+
+/* ---------- SHA-256 (PINs are stored only as a hash) ---------- */
+function sha256(ascii){
+  function rr(v,a){return (v>>>a)|(v<<(32-a))}
+  var mp=Math.pow,maxWord=mp(2,32),result='',words=[],bitLen=ascii.length*8,hash=sha256.h=sha256.h||[],k=sha256.k=sha256.k||[],pc=k.length,comp={},i,j;
+  for(var c=2;pc<64;c++){if(!comp[c]){for(i=0;i<313;i+=c)comp[i]=c;hash[pc]=(mp(c,.5)*maxWord)|0;k[pc++]=(mp(c,1/3)*maxWord)|0}}
+  ascii+='\x80';while(ascii.length%64-56)ascii+='\x00';
+  for(i=0;i<ascii.length;i++){j=ascii.charCodeAt(i);if(j>>8)return '';words[i>>2]|=j<<((3-i)%4)*8}
+  words[words.length]=((bitLen/maxWord)|0);words[words.length]=(bitLen);
+  for(j=0;j<words.length;){var w=words.slice(j,j+=16),old=hash;hash=hash.slice(0,8);
+    for(i=0;i<64;i++){var w15=w[i-15],w2=w[i-2],a=hash[0],e=hash[4];
+      var t1=hash[7]+(rr(e,6)^rr(e,11)^rr(e,25))+((e&hash[5])^((~e)&hash[6]))+k[i]+(w[i]=(i<16)?w[i]:(w[i-16]+(rr(w15,7)^rr(w15,18)^(w15>>>3))+w[i-7]+(rr(w2,17)^rr(w2,19)^(w2>>>10)))|0);
+      var t2=(rr(a,2)^rr(a,13)^rr(a,22))+((a&hash[1])^(a&hash[2])^(hash[1]&hash[2]));
+      hash=[(t1+t2)|0].concat(hash);hash[4]=(hash[4]+t1)|0}
+    for(i=0;i<8;i++)hash[i]=(hash[i]+old[i])|0}
+  for(i=0;i<8;i++)for(j=3;j+1;j--){var b=(hash[i]>>(j*8))&255;result+=((b<16)?0:'')+b.toString(16)}
+  return result;
+}
+function hashPin(id,pin){return sha256('rota2|'+id+'|'+pin)}
+function pinOK(p){return /^\d{4,6}$/.test(p)}
+
+var TYPES={W:'Working',H:'Holiday',S:'Sick',B:'Bereavement',U:'Unpaid leave',BH:'Bank holiday',OFF:'Not rostered',NA:'Not employed',A:'Absent'};
+var BH_EW=['2026-01-01','2026-04-03','2026-04-06','2026-05-04','2026-05-25','2026-08-31','2026-12-25','2026-12-28',
+  '2027-01-01','2027-03-26','2027-03-29','2027-05-03','2027-05-31','2027-08-30','2027-12-27','2027-12-28'];
+var TEMPLATES={
+  prod:{label:'Production 08:00–16:00',days:[1,2,3,4,5],s:'08:00',e:'16:00',b:30},
+  office:{label:'Office 09:00–17:00',days:[1,2,3,4,5],s:'09:00',e:'17:00',b:60},
+  ware:{label:'Warehouse 07:00–15:30',days:[1,2,3,4,5],s:'07:00',e:'15:30',b:30},
+  pt3:{label:'Part-time Mon–Wed',days:[1,2,3],s:'08:00',e:'16:00',b:30}
+};
+function pat(t){var T=TEMPLATES[t],p=[null,null,null,null,null,null,null];T.days.forEach(function(d){p[d]={s:T.s,e:T.e,b:T.b}});return p}
+function defaultSettings(){return {maxDays:30,serviceYears:5,bonusTiming:'after',bhDays:8,bhMode:'deduct',rounding:'half',bankHolidays:BH_EW.slice()}}
+
+/* ---------- demo data (made-up people; used only in demo mode) ---------- */
+function demo(){
+  var st=[
+    {id:'s1',name:'Alex Morgan',email:'alex.m@example.com',dob:'',start:'2025-04-07',leave:'',dept:'Operations',role:'admin',managerId:'',baseDays:25,unit:'days',canReport:true,pattern:pat('office')},
+    {id:'s2',name:'Karen Doyle',email:'karen.d@example.com',dob:'1978-06-02',start:'2012-03-12',leave:'',dept:'Production',role:'manager',managerId:'s1',baseDays:25,unit:'days',canReport:false,pattern:pat('prod')},
+    {id:'s3',name:'Priya Shah',email:'priya.s@example.com',dob:'1990-11-21',start:'2022-08-15',leave:'',dept:'Production',role:'staff',managerId:'s2',baseDays:20,unit:'hours',canReport:false,pattern:pat('prod')},
+    {id:'s4',name:'Tom Walsh',email:'tomwalsh@example.com',dob:'1983-02-14',start:'2015-06-01',leave:'',dept:'Production',role:'staff',managerId:'s2',baseDays:20,unit:'hours',canReport:false,pattern:pat('prod')},
+    {id:'s5',name:'Jess Kerr',email:'jess.kerr@example.com',dob:'1995-04-30',start:'2020-02-10',leave:'',dept:'Production',role:'staff',managerId:'s2',baseDays:20,unit:'hours',canReport:false,pattern:pat('pt3')},
+    {id:'s6',name:'Dan Price',email:'dprice@example.com',dob:'1987-09-09',start:'2018-09-03',leave:'',dept:'Embroidery',role:'staff',managerId:'s1',baseDays:20,unit:'days',canReport:false,pattern:pat('prod')},
+    {id:'s7',name:'Sam Ogun',email:'sam.ogun@example.com',dob:'2001-01-17',start:'2026-05-18',leave:'',dept:'Warehouse',role:'staff',managerId:'s1',baseDays:20,unit:'days',canReport:false,pattern:pat('ware')},
+    {id:'s8',name:'Megan Rhodes',email:'megan.r@example.com',dob:'1992-07-25',start:'2021-01-04',leave:'',dept:'Accounts',role:'staff',managerId:'s1',baseDays:20,unit:'days',canReport:true,
+      pattern:(function(){var p=pat('office');p[5]=null;return p})()}
+  ];
+  function r(id,s,from,to,status,by,extra){return Object.assign({id:id,staffId:s,from:from,to:to,type:'H',half:'',note:'',status:status,decidedBy:status==='pending'?'':by,decidedAt:status==='pending'?'':'2026-06-01',reason:'',created:'2026-05-01'},extra||{})}
+  var rq=[
+    r('r1','s3','2026-07-27','2026-07-31','approved','s2'),
+    r('r2','s4','2026-08-03','2026-08-14','approved','s2'),
+    r('r3','s1','2026-05-26','2026-05-29','approved','s1'),
+    r('r4','s7','2026-08-24','2026-08-28','approved','s1'),
+    r('r5','s6','2026-09-28','2026-10-02','approved','s1'),
+    r('r11','s6','2026-03-02','2026-03-06','approved','s1'),
+    r('r12','s5','2026-06-01','2026-06-03','approved','s2'),
+    r('r14','s2','2026-04-07','2026-04-10','approved','s1'),
+    r('r15','s8','2026-02-16','2026-02-19','approved','s1'),
+    r('r9','s8','2026-09-28','2026-09-29','declined','s1',{reason:'Month-end close – can we look at the following week?',note:'Weekend away'}),
+    r('r6','s3','2027-02-15','2027-02-19','pending','',{note:'Half term',created:'2026-12-01'}),
+    r('r7','s5','2027-01-13','2027-01-13','pending','',{created:'2026-12-02'}),
+    r('r8','s4','2026-12-21','2026-12-23','pending','',{note:'Christmas',created:'2026-09-14'}),
+    r('r10','s2','2027-02-15','2027-02-17','pending','',{created:'2026-12-05'}),
+    r('r13','s8','2027-01-18','2027-01-18','pending','',{type:'U',note:'Moving house',created:'2026-12-05'})
+  ];
+  var en={};
+  function e(s,d,t,note,half){en[s+'|'+d]={type:t,half:half||'',note:note||'',by:'s2'}}
+  e('s4','2026-09-08','S','Flu');e('s4','2026-09-09','S','Flu');
+  e('s6','2026-09-03','B','Family funeral');e('s6','2026-09-04','B','Family funeral');
+  e('s3','2026-09-11','U','Agreed unpaid day');
+  e('s7','2026-07-06','S','Dentist – went home','pm');
+  e('s8','2026-02-12','S','');
+  e('s3','2026-08-20','S','Migraine');
+  return {v:2,settings:defaultSettings(),staff:st,requests:rq,entries:en};
+}
+function normalise(s){
+  s=s||{};s.v=2;
+  s.settings=Object.assign(defaultSettings(),s.settings||{});
+  s.staff=s.staff||[];s.requests=s.requests||[];s.entries=s.entries||{};
+  return s;
+}
+
+/* ---------- connection: demo (this browser) or github (shared) ---------- */
+var conn={mode:'local',token:'',repo:DEFAULTS.DATA_REPO,branch:DEFAULTS.BRANCH,sha:null,loading:false,busy:false,error:'',sync:{cls:'local',txt:'Demo'}};
+/* a share link is this page's address + #token=…&repo=… ; it is stored on the device and cleared from the address bar */
+(function(){
+  var h=String(location.hash||'').replace(/^#/,'');if(h.indexOf('token=')<0)return;
+  var p={};h.split('&').forEach(function(kv){var i=kv.indexOf('=');if(i>0){try{p[kv.slice(0,i)]=decodeURIComponent(kv.slice(i+1))}catch(e){}}});
+  if(p.token){LS.set('token',p.token);if(p.repo)LS.set('repo',p.repo);if(p.branch)LS.set('branch',p.branch)}
+  try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}
+})();
+function repoOK(r){return /^[\w.-]+\/[\w.-]+$/.test(r||'')}
+(function(){
+  var t=LS.get('token'),r=LS.get('repo'),b=LS.get('branch');
+  if(repoOK(r))conn.repo=r;
+  if(b&&/^[\w./-]+$/.test(b))conn.branch=b;
+  if(t){conn.token=t;conn.mode='github'}
+})();
+
+var GH={
+  base:function(){return 'https://api.github.com/repos/'+conn.repo+'/contents/'+DEFAULTS.PATH},
+  headers:function(){return {'Authorization':'Bearer '+conn.token,'Accept':'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'}},
+  b64dec:function(b64){var bin=atob(String(b64).replace(/\n/g,''));var bytes=new Uint8Array(bin.length);for(var i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);return new TextDecoder().decode(bytes)},
+  b64enc:function(str){var bytes=new TextEncoder().encode(str);var bin='';for(var i=0;i<bytes.length;i++)bin+=String.fromCharCode(bytes[i]);return btoa(bin)},
+  get:function(){
+    return fetch(GH.base()+'?ref='+encodeURIComponent(conn.branch)+'&_='+Date.now(),{headers:GH.headers(),cache:'no-store'}).then(function(r){
+      if(r.status===404)return {missing:true};
+      if(!r.ok)throw new Error('GitHub '+r.status+(r.status===401?' – the token is invalid or has expired':r.status===403?' – the token has no access to '+conn.repo:''));
+      return r.json().then(function(j){
+        if(j.content)return {sha:j.sha,json:JSON.parse(GH.b64dec(j.content))};
+        return fetch('https://api.github.com/repos/'+conn.repo+'/git/blobs/'+j.sha,{headers:GH.headers(),cache:'no-store'}).then(function(b){return b.json()}).then(function(b){return {sha:j.sha,json:JSON.parse(GH.b64dec(b.content))}});
+      });
+    });
+  },
+  put:function(obj,sha,msg){
+    var body={message:msg||'Update rota2 data',content:GH.b64enc(JSON.stringify(obj,null,1)),branch:conn.branch};
+    if(sha)body.sha=sha;
+    return fetch(GH.base(),{method:'PUT',headers:GH.headers(),body:JSON.stringify(body)}).then(function(r){
+      if(r.status===409||r.status===422){var e=new Error('conflict');e.conflict=true;throw e}
+      if(!r.ok)throw new Error('GitHub '+r.status+(r.status===401||r.status===403?' – the token cannot write to '+conn.repo:''));
+      return r.json();
+    }).then(function(j){return j.content.sha});
+  }
+};
+function setSync(cls,txt){conn.sync={cls:cls,txt:txt};var d=document.getElementById('sync-dot'),t=document.getElementById('sync-txt');if(d)d.className='sdot s-'+cls;if(t)t.textContent=txt}
+function bad(m){var e=new Error(m);e.user=true;return e}
+function need(c,m){if(!c)throw bad(m||'You no longer have permission to do that.')}
+
+var state=null,ui=null;
+if(conn.mode==='local'){
+  try{state=JSON.parse(localStorage.getItem(KEY))}catch(err){}
+  if(!state||state.v!==2)state=demo();
+}
+try{ui=JSON.parse(localStorage.getItem(UIKEY))}catch(err){}
+ui=Object.assign({me:'s1',view:'me',year:+TODAY.slice(0,4),month:TODAY.slice(0,7),dept:'',repMonth:shiftMonth(TODAY.slice(0,7),-1),repTab:'month'},ui||{});
+if(conn.mode==='github')ui.me=SS.get('user')||'';
+function save(){if(conn.mode!=='local')return;try{localStorage.setItem(KEY,JSON.stringify(state))}catch(err){}}
+function saveUI(){try{localStorage.setItem(UIKEY,JSON.stringify(ui))}catch(err){}}
+function setUser(id){ui.me=id;if(id)SS.set('user',id);else SS.del('user')}
+
+/* load the shared file */
+function load(silent){
+  if(conn.mode!=='github')return Promise.resolve();
+  conn.loading=true;
+  if(!silent){setSync('busy','Loading…');render()}
+  return GH.get().then(function(r){
+    conn.loading=false;conn.error='';
+    if(r.missing){state=null;conn.sha=null}else{conn.sha=r.sha;state=normalise(r.json)}
+    setSync('ok','Synced '+hhmm());
+  },function(e){conn.loading=false;conn.error=e.message||'Network error';setSync('err','Not synced')}).then(function(){if(!silent||quiet())render()});
+}
+function quiet(){return sheet.hidden&&!conn.busy&&!!byId(ui.me)&&ui.view!=='settings'}
+
+/* Every change goes through commit(): fetch the newest shared file, apply the change to it, save.
+   If someone else saved in between, GitHub rejects the save and the change is re-applied to their newer copy,
+   so two people never overwrite each other. fn() works on the global `state` and may throw bad('message'). */
+function commit(fn,msg){
+  if(conn.mode!=='github'){
+    try{fn()}catch(e){toast(e.message);render();return Promise.resolve(false)}
+    save();return Promise.resolve(true);
+  }
+  if(conn.busy){toast('Still saving – try again in a moment');return Promise.resolve(false)}
+  conn.busy=true;setSync('busy','Saving…');
+  var attempt=function(n){
+    return GH.get().then(function(r){
+      if(r.missing)throw new Error('the shared data file is missing');
+      state=normalise(r.json);conn.sha=r.sha;
+      fn();
+      state.updatedAt=new Date().toISOString();
+      return GH.put(state,r.sha,msg).then(function(sha){conn.sha=sha},function(e){if(e.conflict&&n<4)return attempt(n+1);throw e});
+    });
+  };
+  return attempt(0).then(function(){conn.busy=false;setSync('ok','Saved '+hhmm());return true},function(e){
+    conn.busy=false;
+    var m=e.user?e.message:'Not saved: '+(e.conflict?'someone else was saving at the same time – try again':e.message);
+    return load(true).then(function(){render();toast(m,5000);return false});
+  });
+}
+
+/* ---------- core rules ---------- */
+function byId(id){return state?state.staff.find(function(s){return s.id===id}):undefined}
+function weeklyHours(st){return st.pattern.reduce(function(a,p){return a+hrs(p)},0)}
+function workDays(st){return st.pattern.filter(function(p){return hrs(p)>0}).length}
+function isBH(s){return state.settings.bankHolidays.indexOf(s)>-1}
+function fullYears(st,year){
+  var sy=+st.start.slice(0,4);
+  var first=st.start.slice(5)==='01-01'?sy:sy+1;           // first complete Jan–Dec year
+  return Math.max(0,year-first);                          // complete years before `year`
+}
+function serviceBonus(st,year){
+  var S=state.settings,fy=fullYears(st,year);
+  if(S.bonusTiming==='after')return fy>=S.serviceYears?fy-S.serviceYears+1:0;
+  return fy>S.serviceYears?fy-S.serviceYears:0;
+}
+function entitlement(st,year){
+  var S=state.settings,base=+st.baseDays||0,bonus=serviceBonus(st,year);
+  var hol=Math.max(base,Math.min(base+bonus,S.maxDays));
+  var bh=S.bhMode==='deduct'?(+S.bhDays||0):0;
+  var ft=hol+bh;
+  var wd=workDays(st),wh=weeklyHours(st);
+  var ys=year+'-01-01',ye=year+'-12-31';
+  var from=st.start>ys?st.start:ys,to=st.leave&&st.leave<ye?st.leave:ye;
+  var frac=to<from?0:(dayDiff(from,to)+1)/(dayDiff(ys,ye)+1);
+  var raw=st.unit==='hours'?(ft/5)*wh*frac:ft*Math.min(wd,5)/5*frac;
+  return {base:base,bonus:bonus,hol:hol,bh:bh,ft:ft,capped:base+bonus>hol,wd:wd,wh:wh,frac:frac,fy:fullYears(st,year),
+    amount:frac>0?roundBy(raw):0,unit:st.unit,from:from,to:to};
+}
+function reqOn(id,s){
+  for(var i=0;i<state.requests.length;i++){var r=state.requests[i];
+    if(r.staffId===id&&(r.status==='approved'||r.status==='pending')&&r.from<=s&&s<=r.to)return r}
+  return null;
+}
+function reqHalf(r){return r&&r.from===r.to?r.half:''}
+function resolve(st,s){
+  if(s<st.start||(st.leave&&s>st.leave))return {code:'NA'};
+  var p=st.pattern[dow(s)],works=hrs(p)>0;
+  var e=state.entries[st.id+'|'+s];
+  if(e)return {code:e.type,half:e.half,note:e.note,manual:true,works:works};
+  var bh=isBH(s);
+  if(works){
+    if(bh)return {code:'BH',works:true};
+    var r=reqOn(st.id,s);
+    if(r&&r.status==='approved')return {code:r.type,half:reqHalf(r),req:r,works:true};
+    return {code:'W',pending:r||null,works:true};
+  }
+  return {code:'OFF',works:false};
+}
+function dayVal(st,s,half,unit){
+  var h=hrs(st.pattern[dow(s)]);
+  if(h===0)return 0;
+  var f=half?0.5:1;
+  return (unit||st.unit)==='hours'?h*f:f;
+}
+function usage(st,year){
+  var u={taken:0,booked:0,bh:0,pending:0};
+  var ded=state.settings.bhMode==='deduct';
+  for(var s=year+'-01-01';s<=year+'-12-31';s=add(s,1)){
+    var r=resolve(st,s);
+    if(r.code==='H'){var v=dayVal(st,s,r.half);if(s<TODAY)u.taken+=v;else u.booked+=v}
+    else if(r.code==='BH'&&ded)u.bh+=dayVal(st,s);
+    else if(r.pending&&r.pending.type==='H')u.pending+=dayVal(st,s,reqHalf(r.pending));
+  }
+  var e=entitlement(st,year);
+  u.ent=e.amount;u.unit=e.unit;u.used=u.taken+u.booked+u.bh;u.left=u.ent-u.used;
+  return u;
+}
+function workingCount(st,r){var n=0;for(var q=r.from;q<=r.to;q=add(q,1))if(!isBH(q)&&hrs(st.pattern[dow(q)])>0)n++;return n+' working '+(n===1?'day':'days')}
+function reqAmount(st,r){
+  var t=0;for(var s=r.from;s<=r.to;s=add(s,1)){if(isBH(s))continue;t+=dayVal(st,s,reqHalf(r))}
+  return t;
+}
+function explain(st,y){
+  var e=entitlement(st,y),S=state.settings,p=[];
+  var a=e.base+' base';
+  if(e.bonus)a+=' + '+e.bonus+' long service';
+  if(e.capped)a+=' (capped at '+S.maxDays+')';
+  if(e.bh)a+=' + '+e.bh+' bank hols';
+  a+=' = '+e.ft+' days full-time';
+  p.push(a);
+  if(st.unit==='hours')p.push(num(e.ft/5)+' weeks × '+num(e.wh)+' hrs/week');
+  else if(e.wd!==5)p.push('× '+e.wd+'/5 working days');
+  if(e.frac<1&&e.frac>0)p.push('× '+Math.round(e.frac*100)+'% of '+y+' employed ('+fdy(e.from)+' – '+fdy(e.to)+')');
+  if(e.frac===0)p.push('not employed in '+y);
+  p.push('= '+amt(e.amount,st.unit));
+  return p.join(' · ');
+}
+function serviceLine(st,y){
+  var S=state.settings,fy=fullYears(st,y),e=entitlement(st,y);
+  if(e.base+e.bonus>=S.maxDays&&e.bonus)return fy+' full years’ service · at the '+S.maxDays+'-day maximum';
+  if(e.bonus)return fy+' full years’ service · +'+e.bonus+' long-service '+(e.bonus===1?'day':'days')+' this year';
+  var need=S.bonusTiming==='after'?S.serviceYears:S.serviceYears+1;
+  var sy=+st.start.slice(0,4),first=st.start.slice(5)==='01-01'?sy:sy+1;
+  return fy+' full years’ service · first extra day in '+(first+need);
+}
+
+/* ---------- permissions ---------- */
+function canApprove(me,st){return !!me&&!!st&&(me.role==='admin'||(me.role==='manager'&&st.managerId===me.id))}
+function canSee(me,st){return me.id===st.id||canApprove(me,st)}
+function canReport(me){return me.role==='admin'||me.canReport}
+function pendingFor(me){return state.requests.filter(function(r){return r.status==='pending'&&canApprove(me,byId(r.staffId))})}
+function approverName(st){var m=byId(st.managerId);return m?m.name:'an admin'}
+
+/* ---------- icons ---------- */
+var IC={
+  me:'<circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/>',
+  approvals:'<path d="M4 12.5l5 5L20 6.5"/>',
+  rota:'<rect x="3" y="4.5" width="18" height="16.5" rx="2"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4"/>',
+  reports:'<path d="M5 20V11M12 20V4M19 20v-6"/>',
+  staff:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c1-3.5 3.5-5 6.5-5s5.5 1.5 6.5 5"/><circle cx="17" cy="9" r="2.5"/><path d="M17.5 14c2 .3 3.5 1.8 4 4.5"/>',
+  settings:'<circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/>'
+};
+function navFor(me){
+  var v=[{id:'me',label:'My leave'}];
+  if(me.role!=='staff')v.push({id:'approvals',label:'Approvals'});
+  v.push({id:'rota',label:'Rota'});
+  if(canReport(me))v.push({id:'reports',label:'Reports'});
+  if(me.role==='admin'){v.push({id:'staff',label:'Staff'});v.push({id:'settings',label:'Settings'})}
+  return v;
+}
+
+/* ---------- render ---------- */
+var app=document.getElementById('app');
+function topBar(me){
+  var right;
+  if(conn.mode==='github'){
+    right='<span class="sync"><i class="sdot s-'+conn.sync.cls+'" id="sync-dot"></i><span id="sync-txt">'+esc(conn.sync.txt)+'</span></span>'+
+      (me?'<b>'+esc(me.name)+'</b><button class="lnk" data-act="changePin">PIN</button><button class="lnk" data-act="lock">Lock</button>':'')+
+      '<button class="icon-btn hdr" data-act="refresh" aria-label="Refresh" title="Refresh">⟳</button>';
+  }else{
+    var opts=state.staff.slice().sort(function(a,b){return a.name.localeCompare(b.name)}).map(function(s){
+      return '<option value="'+s.id+'"'+(me&&s.id===me.id?' selected':'')+'>'+esc(s.name)+' ('+s.role+')</option>'}).join('');
+    right='<span class="demo-pill">Demo · saved in this browser</span><label class="muted" for="who">Viewing as</label><select id="who" data-change="who">'+opts+'</select>';
+  }
+  var logo=TIBARD_LOGO.indexOf('data:')===0?'<img src="'+TIBARD_LOGO+'" alt="Tibard">':'TIBARD';
+  return '<header class="top"><div class="wrap"><div class="brand"><span class="logo">'+logo+'</span><div><h1>Rota2</h1><div class="sub">Shifts, holidays &amp; absence</div></div></div>'+
+    '<div class="who">'+right+'</div></div></header>';
+}
+function render(){
+  var gh=conn.mode==='github',me=null,inner=null,login=false;
+  if(gh){
+    if(!state){
+      if(conn.loading)inner='<div class="panel empty">Loading the shared data…</div>';
+      else if(conn.error)inner=errorView();
+      else inner=setupView();
+    }else{me=byId(ui.me);if(!me){inner=loginView();login=true}}
+  }else{me=byId(ui.me)||state.staff[0];ui.me=me.id}
+  if(inner){
+    app.innerHTML=topBar(null)+'<main><div class="wrap">'+inner+'</div></main>';
+    if(login)lgRender();
+    return;
+  }
+  var views=navFor(me);
+  if(!views.some(function(v){return v.id===ui.view}))ui.view='me';
+  var pc=pendingFor(me).length;
+  var html=topBar(me)+
+    '<nav class="nav" aria-label="Sections">'+views.map(function(v){
+      return '<button data-act="nav" data-v="'+v.id+'"'+(ui.view===v.id?' aria-current="page"':'')+'><svg viewBox="0 0 24 24" aria-hidden="true">'+IC[v.id]+'</svg>'+v.label+
+      (v.id==='approvals'&&pc?'<span class="badge">'+pc+'</span>':'')+'</button>'}).join('')+'</nav>'+
+    '<main><div class="wrap">'+VIEWS[ui.view](me)+'</div></main>';
+  app.innerHTML=html;
+  saveUI();
+}
+function statusPill(r){var m={pending:'Awaiting approval',approved:'Approved',declined:'Declined',cancelled:'Cancelled'};return '<span class="pill p-'+r.status+'">'+m[r.status]+'</span>'}
+function typePill(t,half){return '<span class="pill t-'+t+'">'+(half?'½ day '+half.toUpperCase()+' · ':'')+TYPES[t]+'</span>'}
+
+/* ---------- sign-in, first-run setup, connection ---------- */
+function connLink(){return '<p class="small muted" style="margin:0;text-align:center"><button class="lnk" style="color:var(--muted)" data-act="connSheet">Connection settings</button> · v'+VERSION+'</p>'}
+function errorView(){
+  return '<div class="panel narrow stack"><div><div class="eyebrow">Shared data</div><h2>Can’t load the shared data</h2></div>'+
+    '<div class="preview err">'+esc(conn.error)+'</div>'+
+    '<p class="small muted" style="margin:0">Check the internet connection, then try again. If the token has expired, ask the admin for a new share link.</p>'+
+    '<button class="btn primary big" data-act="refresh">Try again</button>'+connLink()+'</div>';
+}
+function setupView(){
+  return '<div class="panel narrow stack"><div><div class="eyebrow">First-time setup</div><h2>Set up Rota2</h2></div>'+
+    '<p class="small muted" style="margin:0">Connected to <b>'+esc(conn.repo)+'</b>, which has no Rota2 data yet. Create the first admin (you). You can then add staff and send managers the share link.</p>'+
+    '<label class="field"><span>Your full name</span><input id="su-name" autocomplete="off"></label>'+
+    '<div class="form"><label class="field"><span>Department</span><input id="su-dept" value="Operations" autocomplete="off"></label>'+
+    '<label class="field"><span>Your start date</span><input id="su-start" type="date"></label>'+
+    '<label class="field"><span>Choose a PIN (4–6 digits)</span><input id="su-pin" class="pin-in" type="password" inputmode="numeric" maxlength="6" autocomplete="off" data-enter="setupGo"></label>'+
+    '<label class="field"><span>PIN again</span><input id="su-pin2" class="pin-in" type="password" inputmode="numeric" maxlength="6" autocomplete="off" data-enter="setupGo"></label></div>'+
+    '<div class="preview err" id="su-msg" hidden></div>'+
+    '<button class="btn primary big" data-act="setupGo">Create Rota2</button>'+connLink()+'</div>';
+}
+function loginView(){
+  var opts=state.staff.filter(function(s){return !s.leave||s.leave>=TODAY}).sort(function(a,b){return a.name.localeCompare(b.name)}).map(function(s){
+    return '<option value="'+s.id+'">'+esc(s.name)+'</option>'}).join('');
+  return '<div class="panel narrow stack"><div><div class="eyebrow">Sign in</div><h2>Who are you?</h2></div>'+
+    '<label class="field"><span>Your name</span><select id="lg-who" data-change="lgWho"><option value="">Choose…</option>'+opts+'</select></label>'+
+    '<div id="lg-pin" class="stack" style="gap:12px"></div>'+
+    '<div class="preview err" id="lg-msg" hidden></div>'+
+    '<button class="btn primary big" data-act="login">Sign in</button>'+connLink()+'</div>';
+}
+function lgRender(){
+  var box=document.getElementById('lg-pin');if(!box)return;
+  var st=byId(val('lg-who'));
+  if(!st){box.innerHTML='';return}
+  if(st.pinHash)box.innerHTML='<label class="field"><span>Your PIN</span><input id="lg-p" class="pin-in" type="password" inputmode="numeric" maxlength="6" autocomplete="off" data-enter="login"></label>';
+  else box.innerHTML='<div class="note-box">First time here, '+esc(first(st.name))+'? Choose a 4–6 digit PIN. You’ll use it every time you sign in.</div>'+
+    '<div class="form"><label class="field"><span>New PIN</span><input id="lg-p1" class="pin-in" type="password" inputmode="numeric" maxlength="6" autocomplete="off" data-enter="login"></label>'+
+    '<label class="field"><span>PIN again</span><input id="lg-p2" class="pin-in" type="password" inputmode="numeric" maxlength="6" autocomplete="off" data-enter="login"></label></div>';
+  var f=box.querySelector('input');if(f)try{f.focus({preventScroll:true})}catch(err){}
+}
+function msg(id,t){var el=document.getElementById(id);if(!el)return;el.textContent=t||'';el.hidden=!t}
+function connPanel(admin){
+  var gh=conn.mode==='github';
+  return '<p class="small muted" style="margin:0">'+(gh?'This device is connected to <b>'+esc(conn.repo)+'</b>. Everyone who opens the share link works on the same data.':'This device is in demo mode (data stays in this browser). Paste a GitHub token to use the shared data, or open a share link.')+'</p>'+
+    '<div class="form"><label class="field"><span>Data repo (owner/repo)</span><input id="cn-repo" value="'+esc(conn.repo)+'" autocomplete="off"></label>'+
+    '<label class="field"><span>Branch</span><input id="cn-branch" value="'+esc(conn.branch)+'" autocomplete="off"></label>'+
+    '<label class="field full"><span>GitHub token</span><input id="cn-token" type="password" autocomplete="off" placeholder="'+(conn.token?'Saved on this device – leave blank to keep':'github_pat_…')+'"></label></div>'+
+    '<div class="row"><button class="btn primary" data-act="connSave">Connect &amp; reload</button>'+
+    (gh&&admin?'<button class="btn" data-act="shareLink">Copy share link</button>':'')+
+    (gh?'<button class="btn danger" data-act="disconnect">Disconnect this device</button>':'')+'</div>'+
+    (admin?'<p class="small muted" style="margin:0">The share link is this page’s address with the token on the end. Opening it once stores the token on that device. Anyone with the link can read and change the shared data, so only send it to people who should use Rota2.</p>':'');
+}
+
+var VIEWS={};
+VIEWS.me=function(me){
+  var y=ui.year,u=usage(me,y);
+  var pct=function(v){return u.ent?Math.max(0,Math.min(100,v/u.ent*100)):0};
+  var mine=state.requests.filter(function(r){return r.staffId===me.id&&r.to.slice(0,4)>=String(y)&&r.from.slice(0,4)<=String(y)})
+    .sort(function(a,b){return b.from.localeCompare(a.from)});
+  var up='';
+  for(var i=0,s=TODAY;i<14;i++,s=add(s,1)){
+    var r=resolve(me,s),p=me.pattern[dow(s)],right;
+    if(r.code==='W')right='<span class="shift-time">'+p.s+'–'+p.e+'</span>'+(r.pending?' <span class="pill p-pending">Leave requested</span>':'');
+    else if(r.code==='OFF')right='<span class="muted small">Day off</span>';
+    else if(r.code==='NA')right='<span class="muted small">—</span>';
+    else right=typePill(r.code,r.half)+(r.half&&p?' <span class="shift-time">'+p.s+'–'+p.e+'</span>':'');
+    up+='<li><span class="grow"><b>'+(s===TODAY?'Today':fd(s))+'</b></span>'+right+'</li>';
+  }
+  return '<div class="stack">'+
+  '<div class="row between"><div><div class="eyebrow">'+esc(me.dept)+' · '+(me.unit==='hours'?'Holiday in hours':'Holiday in days')+'</div><h2>'+esc(first(me.name))+'’s leave</h2></div>'+
+  '<button class="btn primary" data-act="request">Request time off</button></div>'+
+  '<div class="grid2">'+
+   '<section class="panel allow" aria-label="Holiday allowance">'+
+    '<div class="row between"><span class="eyebrow">Holiday year</span><div class="row" style="gap:6px"><button class="icon-btn" data-act="year" data-n="-1" aria-label="Previous year">‹</button><b class="mono">'+y+'</b><button class="icon-btn" data-act="year" data-n="1" aria-label="Next year">›</button></div></div>'+
+    '<div><div class="big-num">'+num(Math.max(0,u.left-u.pending))+'<small>'+(me.unit==='hours'?'hrs':'days')+' available</small></div>'+
+    '<div class="muted small" style="margin-top:4px">of '+amt(u.ent,me.unit)+' for '+y+(u.pending?' · '+amt(u.left,me.unit)+' left, '+amt(u.pending,me.unit)+' tied up in requests awaiting approval':'')+'</div></div>'+
+    '<div class="bar" role="img" aria-label="Allowance used"><i class="b-taken" style="width:'+pct(u.taken)+'%"></i><i class="b-bh" style="width:'+pct(u.bh)+'%"></i><i class="b-booked" style="width:'+pct(u.booked)+'%"></i><i class="b-pend" style="width:'+pct(u.pending)+'%"></i></div>'+
+    '<div class="kv">'+
+      '<div><b>'+num(u.taken)+'</b><span><i class="dot" style="background:var(--hol)"></i>Taken</span></div>'+
+      '<div><b>'+num(u.booked)+'</b><span><i class="dot" style="background:color-mix(in srgb,var(--hol) 45%,var(--surface))"></i>Booked</span></div>'+
+      (state.settings.bhMode==='deduct'?'<div><b>'+num(u.bh)+'</b><span><i class="dot" style="background:var(--bh)"></i>Bank holidays</span></div>':'')+
+      '<div><b>'+num(u.pending)+'</b><span><i class="dot" style="background:var(--warn)"></i>Pending</span></div>'+
+    '</div>'+
+    '<div class="explain">'+esc(explain(me,y))+'<br>'+esc(serviceLine(me,y))+'</div>'+
+   '</section>'+
+   '<section class="panel flush" aria-label="Next two weeks"><div style="padding:14px 16px 6px"><h3>Next two weeks</h3></div><ul class="list shift-list">'+up+'</ul></section>'+
+  '</div>'+
+  '<section class="panel flush"><div class="row between" style="padding:14px 16px 6px"><h3>My requests · '+y+'</h3></div>'+
+  (mine.length?'<ul class="list">'+mine.map(function(r){
+    return '<li><div class="grow"><b>'+frange(r.from,r.to)+'</b><div class="small muted">'+TYPES[r.type]+(reqHalf(r)?' · ½ day '+r.half.toUpperCase():'')+' · '+amt(reqAmount(me,r),me.unit)+' · '+workingCount(me,r)+(r.note?' · “'+esc(r.note)+'”':'')+'</div>'+
+    (r.status==='declined'&&r.reason?'<div class="small" style="color:var(--bad)">'+esc(r.reason)+'</div>':'')+
+    (r.status==='pending'?'<div class="small muted">With '+esc(approverName(me))+'</div>':'')+
+    '</div><div class="row" style="gap:8px;justify-content:flex-end">'+statusPill(r)+
+    (r.status==='pending'?'<button class="btn sm" data-act="cancelReq" data-id="'+r.id+'">Withdraw</button>':'')+'</div>'+
+    (r.status==='approved'&&r.to>=TODAY?'<div class="small muted" style="flex-basis:100%">Approved leave can only be cancelled by '+esc(approverName(me))+'.</div>':'')+'</li>'}).join('')+'</ul>'
+    :'<div class="empty">No requests for '+y+' yet.</div>')+
+  '</section></div>';
+};
+
+VIEWS.approvals=function(me){
+  var pend=pendingFor(me).sort(function(a,b){return a.from.localeCompare(b.from)});
+  var done=state.requests.filter(function(r){return r.decidedAt&&r.status!=='pending'&&canApprove(me,byId(r.staffId))})
+    .sort(function(a,b){return (b.decidedAt||'').localeCompare(a.decidedAt||'')}).slice(0,8);
+  var cards=pend.map(function(r){
+    var st=byId(r.staffId),y=+r.from.slice(0,4),u=usage(st,y),a=reqAmount(st,r),after=u.left-(r.type==='H'?a:0);
+    var c=clashes(st,r),cal=dayDiff(r.from,r.to)+1,rost=0,skip=[];
+    for(var ds=r.from;ds<=r.to;ds=add(ds,1)){if(isBH(ds))skip.push(fd(ds)+' (bank hol)');else if(hrs(st.pattern[dow(ds)])>0)rost++;else if(dow(ds)%6!==0)skip.push(DAY[dow(ds)])}
+    var rostTxt=rost<cal?' <span class="muted">('+rost+' of '+cal+' days rostered'+(skip.length?' – not working '+skip.join(', '):'')+')</span>':'';
+    return '<article class="panel req"><div class="row between"><div><h3>'+esc(st.name)+'</h3><div class="small muted">'+esc(st.dept)+' · requested '+fdy(r.created)+'</div></div>'+typePill(r.type,reqHalf(r))+'</div>'+
+      '<div><b style="font-size:17px">'+frange(r.from,r.to)+'</b><div class="meta"><span>Uses <b>'+amt(a,st.unit)+'</b>'+rostTxt+'</span>'+
+      (r.type==='H'?'<span>Leaves <b style="color:'+(after<0?'var(--bad)':'inherit')+'">'+amt(after,st.unit)+'</b> for '+y+'</span>':'<span>Unpaid – not taken from allowance</span>')+
+      (r.note?'<span>“'+esc(r.note)+'”</span>':'')+'</div></div>'+
+      '<div class="clash'+(c.names.length?'':' fine')+'">'+(c.names.length?'Also off in '+esc(st.dept)+': '+c.names.map(esc).join('; '):'Nobody else in '+esc(st.dept)+' is off')+
+      (c.team>1?' · lowest cover: '+c.min+' of '+c.team+' in':'')+'</div>'+
+      (after<0&&r.type==='H'?'<div class="clash" style="background:var(--bad-soft);color:var(--bad)">This would put '+esc(first(st.name))+' over their allowance.</div>':'')+
+      '<div class="row"><button class="btn ok" data-act="approve" data-id="'+r.id+'">Approve</button><button class="btn" data-act="decline" data-id="'+r.id+'">Decline…</button></div></article>';
+  }).join('');
+  return '<div class="stack"><div><div class="eyebrow">'+(me.role==='admin'?'All staff':'Your team')+'</div><h2>Approvals</h2></div>'+
+    (pend.length?'<div class="grid2">'+cards+'</div>':'<div class="panel empty">You’re all caught up – no requests waiting.</div>')+
+    '<section class="panel flush"><div style="padding:14px 16px 6px"><h3>Recently decided</h3></div>'+
+    (done.length?'<ul class="list">'+done.map(function(r){var st=byId(r.staffId),by=byId(r.decidedBy);
+      return '<li><div class="grow"><b>'+esc(st.name)+'</b> · '+frange(r.from,r.to)+'<div class="small muted">'+TYPES[r.type]+' · '+(by?'by '+esc(by.name)+' · ':'')+fdy(r.decidedAt)+(r.reason?' · '+esc(r.reason):'')+'</div></div>'+statusPill(r)+'</li>'}).join('')+'</ul>':'<div class="empty">Nothing yet.</div>')+
+    '</section></div>';
+};
+function clashes(st,r){
+  var team=state.staff.filter(function(x){return x.dept===st.dept});
+  var others={},min=Infinity,cnt=0,ratio=Infinity;
+  for(var s=r.from;s<=r.to;s=add(s,1)){
+    if(hrs(st.pattern[dow(s)])===0||isBH(s))continue;
+    var rostered=0,inWork=0;
+    team.forEach(function(x){
+      var q=resolve(x,s);
+      if(q.code==='NA'||q.code==='OFF')return;
+      rostered++;
+      if(x.id===st.id)return;
+      if(q.code==='W'&&!q.pending){inWork++;return}
+      if(q.code==='W'&&q.pending){inWork++;(others[x.name]=others[x.name]||[]).push(fd(s)+' (requested)');return}
+      (others[x.name]=others[x.name]||[]).push(fd(s)+(q.code==='H'?'':' (absent)'));
+      if(q.half)inWork+=0.5;
+    });
+    if(rostered&&inWork/rostered<ratio){ratio=inWork/rostered;min=inWork;cnt=rostered}
+  }
+  var names=Object.keys(others).map(function(n){var d=others[n];return n+' – '+(d.length>2?d[0]+' +'+(d.length-1)+' more':d.join(', '))});
+  return {names:names,min:min===Infinity?0:min,team:cnt};
+}
+
+VIEWS.rota=function(me){
+  var ym=ui.month,n=dim(ym);
+  var depts=[];state.staff.forEach(function(s){if(depts.indexOf(s.dept)<0)depts.push(s.dept)});depts.sort();
+  var dept=ui.dept;if(dept===''&&me.role==='staff')dept=me.dept;
+  var list=state.staff.filter(function(s){return (!dept||dept==='all'||s.dept===dept)}).sort(function(a,b){return a.dept.localeCompare(b.dept)||a.name.localeCompare(b.name)});
+  var days=[];for(var d=1;d<=n;d++)days.push(ym+'-'+pad(d));
+  var head='<tr><th class="nm">Employee</th>'+days.map(function(s){var w=dow(s);
+    return '<th class="'+(w===0||w===6?'wk ':'')+(s===TODAY?'today':'')+'" title="'+(isBH(s)?'Bank holiday':'')+'">'+DAY[w].charAt(0)+'<b>'+(+s.slice(8))+'</b>'+(isBH(s)?'BH':'')+'</th>'}).join('')+'</tr>';
+  var body=list.map(function(st){
+    var edit=canApprove(me,st),see=canSee(me,st);
+    return '<tr><td class="nm"><b>'+esc(st.name)+'</b><span>'+esc(st.dept)+' · '+num(weeklyHours(st))+'h/wk</span></td>'+days.map(function(s){
+      var r=resolve(st,s),code=r.code;
+      if(!see&&(code==='S'||code==='B'||code==='U'))code='A';
+      var txt={H:'H',S:'S',B:'B',U:'U',BH:'BH',A:'–',W:'',OFF:'',NA:''}[code];
+      if(r.half&&txt)txt='½'+txt;
+      var cls='cell t-'+code+(r.pending?' pend':'');
+      if(r.pending)txt=r.pending.type==='U'?'U?':'H?';
+      var p=st.pattern[dow(s)];
+      var tip=esc(st.name)+' · '+fd(s)+' · '+TYPES[code]+(p&&hrs(p)?' · '+p.s+'–'+p.e:'')+(r.pending?' (leave requested)':'')+(see&&r.note?' · '+esc(r.note):'');
+      if(edit&&code!=='NA')return '<td class="c"><button class="'+cls+'" data-act="cell" data-s="'+st.id+'" data-d="'+s+'" title="'+tip+'" aria-label="'+tip+'">'+txt+'</button></td>';
+      return '<td class="c"><span class="'+cls+'" title="'+tip+'">'+txt+'</span></td>';
+    }).join('')+'</tr>';
+  }).join('');
+  return '<div class="stack"><div class="row between"><div><div class="eyebrow">Team rota</div><h2>'+monthLabel(ym)+'</h2></div>'+
+    '<div class="row"><button class="icon-btn" data-act="month" data-n="-1" aria-label="Previous month">‹</button><button class="btn sm" data-act="month" data-n="0">Today</button><button class="icon-btn" data-act="month" data-n="1" aria-label="Next month">›</button>'+
+    '<select id="dept" data-change="dept" style="width:auto"><option value="all"'+(dept==='all'||!dept?' selected':'')+'>All departments</option>'+depts.map(function(d){return '<option'+(d===dept?' selected':'')+'>'+esc(d)+'</option>'}).join('')+'</select></div></div>'+
+    '<div class="rota-scroll"><table class="rota"><thead>'+head+'</thead><tbody>'+(body||'<tr><td class="nm">No staff</td></tr>')+'</tbody></table></div>'+
+    '<div class="legend"><span><i class="sw" style="border:1px solid var(--line)"></i>Working</span><span><i class="sw off"></i>Not rostered</span><span><i class="sw t-H">H</i>Holiday</span><span><i class="sw t-S">S</i>Sick</span><span><i class="sw t-B">B</i>Bereavement</span><span><i class="sw t-U">U</i>Unpaid</span><span><i class="sw t-BH">BH</i>Bank holiday</span><span><i class="sw pend">?</i>Awaiting approval</span><span><i class="sw t-A">–</i>Absent (reason private)</span></div>'+
+    (me.role!=='staff'?'<p class="small muted" style="margin:0">Tap a day to mark someone sick, on bereavement or unpaid leave, or to change a day. Hover or long-press to see shift times.</p>':'<p class="small muted" style="margin:0">Colleagues’ sickness and other private absences show as “Absent”.</p>')+
+  '</div>';
+};
+
+function monthStats(st,ym){
+  var o={H:[0,0],S:[0,0],B:[0,0],U:[0,0],BH:[0,0]},det=[],cur=null;
+  for(var d=1;d<=dim(ym);d++){
+    var s=ym+'-'+pad(d),r=resolve(st,s);
+    if(o[r.code]){
+      var f=r.half?0.5:1,h=hrs(st.pattern[dow(s)])*f;
+      if(!r.works&&r.manual){f=r.half?0.5:1;h=0}
+      o[r.code][0]+=f;o[r.code][1]+=h;
+      if(r.code!=='BH'){
+        if(cur&&cur.code===r.code&&cur.half===r.half&&!r.half)cur.to=s;
+        else{cur={code:r.code,from:s,to:s,half:r.half,note:r.note||''};det.push(cur)}
+      }
+    }else if(r.code==='W'){cur=null}
+  }
+  return {o:o,det:det};
+}
+function reportRows(ym){
+  var ms=ym+'-01',me_=ym+'-'+pad(dim(ym));
+  return state.staff.filter(function(s){return s.start<=me_&&(!s.leave||s.leave>=ms)})
+    .sort(function(a,b){return a.dept.localeCompare(b.dept)||a.name.localeCompare(b.name)})
+    .map(function(st){return {st:st,m:monthStats(st,ym)}});
+}
+function cellNum(v,st){
+  if(!v[0])return '<td class="num zero">0</td>';
+  return '<td class="num">'+num(v[0])+(st.unit==='hours'?' <span class="muted">('+num(v[1])+'h)</span>':'')+'</td>';
+}
+VIEWS.reports=function(me){
+  var tab=ui.repTab;
+  var tabs='<div class="seg no-print" style="max-width:420px"><button data-act="repTab" data-t="month" aria-pressed="'+(tab==='month')+'">Monthly absence</button><button data-act="repTab" data-t="bal" aria-pressed="'+(tab==='bal')+'">Holiday balances</button></div>';
+  if(tab==='bal'){
+    var y=ui.year;
+    var rows=state.staff.slice().sort(function(a,b){return a.dept.localeCompare(b.dept)||a.name.localeCompare(b.name)}).map(function(st){
+      var u=usage(st,y),e=entitlement(st,y);
+      return '<tr><td><b>'+esc(st.name)+'</b></td><td>'+esc(st.dept)+'</td><td>'+(st.unit==='hours'?'Hours':'Days')+'</td><td class="num">'+e.fy+'</td><td class="num">'+num(u.ent)+'</td><td class="num">'+num(u.taken)+'</td><td class="num">'+num(u.booked)+'</td><td class="num">'+num(u.bh)+'</td><td class="num">'+num(u.pending)+'</td><td class="num"><b style="color:'+(u.left<0?'var(--bad)':'inherit')+'">'+num(u.left)+'</b></td></tr>'}).join('');
+    return '<div class="stack">'+tabs+'<div class="row between"><div><div class="eyebrow">Holiday year</div><h2>Balances '+y+'</h2></div><div class="row no-print"><button class="icon-btn" data-act="year" data-n="-1" aria-label="Previous year">‹</button><button class="icon-btn" data-act="year" data-n="1" aria-label="Next year">›</button><button class="btn" data-act="csv" data-k="bal">Copy CSV</button><button class="btn" data-act="print">Print</button></div></div>'+
+      '<div class="panel flush tbl-scroll"><table class="tbl"><thead><tr><th>Employee</th><th>Dept</th><th>Unit</th><th class="num">Full yrs</th><th class="num">Allowance</th><th class="num">Taken</th><th class="num">Booked</th><th class="num">Bank hols</th><th class="num">Pending</th><th class="num">Remaining</th></tr></thead><tbody>'+rows+'</tbody></table></div></div>';
+  }
+  var ym=ui.repMonth,data=reportRows(ym),tot={H:0,S:0,B:0,U:0};
+  var rows2=data.map(function(x){['H','S','B','U'].forEach(function(k){tot[k]+=x.m.o[k][0]});
+    return '<tr><td><b>'+esc(x.st.name)+'</b></td><td>'+esc(x.st.dept)+'</td>'+cellNum(x.m.o.H,x.st)+cellNum(x.m.o.S,x.st)+cellNum(x.m.o.B,x.st)+cellNum(x.m.o.U,x.st)+cellNum(x.m.o.BH,x.st)+'</tr>'}).join('');
+  var det=data.filter(function(x){return x.m.det.length}).map(function(x){
+    return '<li><div class="grow"><b>'+esc(x.st.name)+'</b><div class="small">'+x.m.det.map(function(d){return '<span class="pill t-'+d.code+'" style="margin:3px 4px 0 0">'+TYPES[d.code]+(d.half?' ½':'')+' · '+frange(d.from,d.to)+'</span>'+(d.note?'<span class="muted">'+esc(d.note)+' </span>':'')}).join('')+'</div></div></li>'}).join('');
+  return '<div class="stack">'+tabs+'<div class="row between"><div><div class="eyebrow">For accounts</div><h2>Absence · '+monthLabel(ym)+'</h2></div>'+
+    '<div class="row no-print"><input type="month" id="repMonth" data-change="repMonth" value="'+ym+'" style="width:auto"><button class="btn" data-act="csv" data-k="month">Copy CSV</button><button class="btn" data-act="print">Print</button></div></div>'+
+    '<div class="panel flush tbl-scroll"><table class="tbl"><thead><tr><th>Employee</th><th>Dept</th><th class="num">Holiday</th><th class="num">Sick</th><th class="num">Bereavement</th><th class="num">Unpaid</th><th class="num">Bank hol</th></tr></thead><tbody>'+rows2+'</tbody>'+
+    '<tfoot><tr><td>Total days</td><td></td><td class="num">'+num(tot.H)+'</td><td class="num">'+num(tot.S)+'</td><td class="num">'+num(tot.B)+'</td><td class="num">'+num(tot.U)+'</td><td></td></tr></tfoot></table></div>'+
+    '<p class="small muted" style="margin:0">Figures are days; hours are shown in brackets for staff whose holiday is in hours.</p>'+
+    '<section class="panel flush"><div style="padding:14px 16px 6px"><h3>Detail</h3></div>'+(det?'<ul class="list">'+det+'</ul>':'<div class="empty">No absences recorded this month.</div>')+'</section></div>';
+};
+function csv(k){
+  var q=function(v){v=String(v);return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
+  var lines=[];
+  if(k==='bal'){
+    var y=ui.year;lines.push(['Employee','Department','Unit','Full years service','Allowance','Taken','Booked','Bank holidays','Pending','Remaining'].join(','));
+    state.staff.forEach(function(st){var u=usage(st,y);lines.push([st.name,st.dept,st.unit,fullYears(st,y),num(u.ent),num(u.taken),num(u.booked),num(u.bh),num(u.pending),num(u.left)].map(q).join(','))});
+  }else{
+    lines.push(['Employee','Department','Holiday days','Holiday hrs','Sick days','Sick hrs','Bereavement days','Bereavement hrs','Unpaid days','Unpaid hrs','Bank hol days','Detail'].join(','));
+    reportRows(ui.repMonth).forEach(function(x){var o=x.m.o;
+      lines.push([x.st.name,x.st.dept,num(o.H[0]),num(o.H[1]),num(o.S[0]),num(o.S[1]),num(o.B[0]),num(o.B[1]),num(o.U[0]),num(o.U[1]),num(o.BH[0]),
+        x.m.det.map(function(d){return TYPES[d.code]+(d.half?' (half)':'')+' '+d.from+(d.to!==d.from?' to '+d.to:'')}).join('; ')].map(q).join(','))});
+  }
+  return lines.join('\n');
+}
+
+VIEWS.staff=function(me){
+  var y=ui.year,gh=conn.mode==='github';
+  var rows=state.staff.slice().sort(function(a,b){return a.dept.localeCompare(b.dept)||a.name.localeCompare(b.name)}).map(function(st){
+    var u=usage(st,y),m=byId(st.managerId);
+    return '<tr class="click" data-act="editStaff" data-id="'+st.id+'" tabindex="0"><td><b>'+esc(st.name)+'</b><div class="small muted">'+esc(st.email)+(gh&&!st.pinHash?(st.email?' · ':'')+'no PIN yet':'')+'</div></td><td>'+esc(st.dept)+'</td><td>'+st.role+'</td><td>'+(m?esc(m.name):'—')+'</td><td>'+fdy(st.start)+'</td><td class="num">'+fullYears(st,y)+'</td><td class="num">'+num(weeklyHours(st))+'</td><td>'+(st.unit==='hours'?'Hours':'Days')+'</td><td class="num">'+num(u.ent)+'</td><td class="num">'+num(u.left)+'</td></tr>'}).join('');
+  return '<div class="stack"><div class="row between"><div><div class="eyebrow">'+state.staff.length+' employees</div><h2>Staff</h2></div><button class="btn primary" data-act="editStaff" data-id="new">Add employee</button></div>'+
+  '<div class="panel flush tbl-scroll"><table class="tbl"><thead><tr><th>Name</th><th>Dept</th><th>Role</th><th>Manager</th><th>Start date</th><th class="num">Full yrs</th><th class="num">Hrs/wk</th><th>Holiday in</th><th class="num">'+y+' allowance</th><th class="num">Left</th></tr></thead><tbody>'+rows+'</tbody></table></div>'+
+  '<p class="small muted" style="margin:0">Tap an employee to edit their details, shift pattern and allowance.</p></div>';
+};
+
+VIEWS.settings=function(me){
+  var S=state.settings;
+  return '<div class="stack" style="max-width:720px"><div><div class="eyebrow">Company rules</div><h2>Settings</h2></div>'+
+  '<section class="panel"><form class="form" id="set-form" onsubmit="return false">'+
+    '<label class="field"><span>Maximum holiday days</span><input type="number" id="set-max" min="0" step="1" value="'+S.maxDays+'"><small>Base + long service can’t go above this. Bank holidays are extra.</small></label>'+
+    '<label class="field"><span>Full calendar years before extra days</span><input type="number" id="set-yrs" min="0" step="1" value="'+S.serviceYears+'"></label>'+
+    '<label class="field full"><span>When the first extra day starts</span><select id="set-timing"><option value="after"'+(S.bonusTiming==='after'?' selected':'')+'>The year after completing the full years (start Mar 2019 → +1 in 2025)</option><option value="later"'+(S.bonusTiming==='later'?' selected':'')+'>A year later (start Mar 2019 → +1 in 2026)</option></select></label>'+
+    '<label class="field"><span>Bank holidays per year</span><input type="number" id="set-bhd" min="0" step="1" value="'+S.bhDays+'"><small>Added to the allowance, pro-rata for part-timers.</small></label>'+
+    '<label class="field"><span>Bank holidays are</span><select id="set-bhm"><option value="deduct"'+(S.bhMode==='deduct'?' selected':'')+'>Part of the allowance – booked automatically</option><option value="extra"'+(S.bhMode==='extra'?' selected':'')+'>Separate – not counted in the allowance</option></select></label>'+
+    '<label class="field full"><span>Round pro-rata allowances</span><select id="set-round"><option value="half"'+(S.rounding==='half'?' selected':'')+'>Up to the nearest ½ day / ½ hour</option><option value="whole"'+(S.rounding==='whole'?' selected':'')+'>Up to the nearest whole day / hour</option><option value="none"'+(S.rounding==='none'?' selected':'')+'>Don’t round (1 decimal place)</option></select></label>'+
+    '<label class="field full"><span>Bank holiday dates</span><textarea id="set-bh" rows="6" class="mono">'+esc(S.bankHolidays.join('\n'))+'</textarea><small>One date per line, YYYY-MM-DD. England &amp; Wales 2026–27 are loaded.</small></label>'+
+    '<div class="full row"><button class="btn primary" data-act="saveSettings">Save settings</button></div>'+
+  '</form></section>'+
+  '<section class="panel stack"><h3>Shared data (GitHub)</h3>'+connPanel(true)+'</section>'+
+  (conn.mode==='local'?'<section class="panel stack"><h3>Demo data</h3><p class="small muted" style="margin:0">In demo mode everything is stored in this browser only, with made-up people.</p><div><button class="btn danger" data-act="reset">Reset demo data</button></div></section>':'')+
+  '<p class="small muted" style="margin:0">Rota2 v'+VERSION+'</p></div>';
+};
+
+/* ---------- sheets ---------- */
+var sheet=document.getElementById('sheet'),sheetBox=document.getElementById('sheet-box'),sheetBody=document.getElementById('sheet-body');
+var sheetCtx=null;
+function openSheet(html,ctx,wide){sheetCtx=ctx||{};sheetBody.innerHTML=html;sheetBox.className='sheet'+(wide?' wide':'');sheet.hidden=false;
+  var f=sheetBody.querySelector('input,select,textarea,button:not([data-act="close"])');if(f)try{f.focus({preventScroll:true})}catch(err){}}
+function closeSheet(){sheet.hidden=true;sheetBody.innerHTML='';sheetCtx=null}
+function head(t,sub){return '<div class="sheet-head"><div><h2>'+t+'</h2>'+(sub?'<div class="small muted">'+sub+'</div>':'')+'</div><button class="icon-btn" data-act="close" aria-label="Close">×</button></div>'}
+
+function requestSheet(me){
+  var start=TODAY<me.start?me.start:TODAY;
+  openSheet(head('Request time off','Goes to '+esc(approverName(me))+' for approval')+
+  '<div class="stack"><div class="seg" role="group" aria-label="Type"><button data-act="rqType" data-t="H" aria-pressed="true">Holiday</button><button data-act="rqType" data-t="U" aria-pressed="false">Unpaid leave</button></div>'+
+  '<div><div class="small muted" id="rq-hint" style="margin-bottom:8px"></div><div id="rq-cal"></div></div>'+
+  '<div class="form"><label class="field full" id="rq-half-wrap"><span>Length</span><select id="rq-half"><option value="">Full day</option><option value="am">Half day – morning</option><option value="pm">Half day – afternoon</option></select></label>'+
+  '<label class="field full"><span>Note for your manager <span class="muted">(optional)</span></span><input id="rq-note" maxlength="120" placeholder="e.g. Family holiday"></label></div>'+
+  '<div id="rq-preview" class="preview"></div>'+
+  '<button class="btn primary big" data-act="submitReq" id="rq-send">Send request</button></div>',{kind:'req',type:'H',from:'',to:'',stage:0,month:start.slice(0,7)});
+  renderCal();rqPreview();
+}
+/* why a day can't be picked – '' means it can */
+function blockReason(me,s){
+  if(s<TODAY)return 'past';
+  if(s<me.start||(me.leave&&s>me.leave))return 'not employed';
+  if(isBH(s))return 'bank holiday';
+  if(hrs(me.pattern[dow(s)])===0)return 'not rostered';
+  var q=reqOn(me.id,s);if(q)return q.status==='approved'?'already booked':'already requested';
+  var e=state.entries[me.id+'|'+s];if(e&&e.type!=='W')return TYPES[e.type].toLowerCase();
+  return '';
+}
+function renderCal(){
+  var box=document.getElementById('rq-cal');if(!box)return;
+  var me=byId(ui.me),c=sheetCtx,ym=c.month,n=dim(ym),first=(dow(ym+'-01')+6)%7;
+  var h='<div class="row between" style="margin-bottom:6px"><button class="icon-btn" data-act="calMonth" data-n="-1" aria-label="Previous month"'+(ym<=TODAY.slice(0,7)?' disabled':'')+'>‹</button><b>'+monthLabel(ym)+'</b><button class="icon-btn" data-act="calMonth" data-n="1" aria-label="Next month">›</button></div><div class="cal">';
+  ['M','T','W','T','F','S','S'].forEach(function(d){h+='<span class="dh">'+d+'</span>'});
+  for(var i=0;i<first;i++)h+='<span></span>';
+  for(var d=1;d<=n;d++){
+    var s=ym+'-'+pad(d),why=blockReason(me,s),cls=[];
+    if(c.from&&s>=c.from&&s<=c.to)cls.push(s===c.from||s===c.to?'end':'inr');
+    if(s===TODAY)cls.push('today');
+    if(why==='bank holiday')cls.push('bh');
+    if(why==='already booked'||why==='already requested')cls.push('booked');
+    h+='<button class="'+cls.join(' ')+'" data-act="calDay" data-d="'+s+'"'+(why?' disabled title="'+fd(s)+' – '+why+'"':'')+' aria-label="'+fd(s)+(why?' – '+why:'')+'">'+d+'</button>';
+  }
+  h+='</div><div class="legend" style="margin-top:8px"><span><i class="sw" style="background:var(--surface-2)"></i>Your working days</span><span><i class="sw cal-off"></i>Not working / unavailable</span><span><i class="sw t-BH">BH</i>Bank holiday</span><span><i class="sw" style="box-shadow:inset 0 -3px 0 var(--hol)"></i>Already booked</span></div>';
+  box.innerHTML=h;
+  document.getElementById('rq-hint').textContent=!c.from?'Tap your first day off.':c.stage===1?'Tap your last day off – or send now for just '+fd(c.from)+'.':'Tap a new day to start again.';
+}
+/* checks a request against the current data; used for the live preview and again at save time on the newest shared copy */
+function checkReq(me,r){
+  if(!r.from||!r.to)return '';
+  if(blockReason(me,r.from)||blockReason(me,r.to))return 'Choose days you’re rostered to work.';
+  for(var s=r.from;s<=r.to;s=add(s,1)){var q=reqOn(me.id,s);if(q)return 'You already have leave covering '+fd(s)+' – pick dates either side of it.';
+    var e=state.entries[me.id+'|'+s];if(e&&e.type!=='W')return fd(s)+' is already recorded as '+TYPES[e.type].toLowerCase()+'.'}
+  if(r.type==='H'){
+    var per={};
+    for(var ds=r.from;ds<=r.to;ds=add(ds,1)){if(isBH(ds))continue;var yk=ds.slice(0,4);per[yk]=(per[yk]||0)+dayVal(me,ds,reqHalf(r))}
+    for(var yk2 in per){var uu=usage(me,+yk2),av=Math.max(0,uu.left-uu.pending);
+      if(per[yk2]>av+1e-9)return 'This needs '+amt(per[yk2],me.unit)+' but you only have '+amt(av,me.unit)+' available to request for '+yk2+
+        (uu.pending?' ('+amt(uu.left,me.unit)+' left, with '+amt(uu.pending,me.unit)+' tied up in requests awaiting approval – withdraw one to free it up)':'')+'. Choose fewer days.'}
+  }
+  return '';
+}
+function readReq(){
+  var me=byId(ui.me);
+  var r={from:sheetCtx.from,to:sheetCtx.to,half:val('rq-half'),note:val('rq-note').trim(),type:sheetCtx.type};
+  if(r.from!==r.to)r.half='';
+  return {r:r,err:checkReq(me,r),me:me,empty:!r.from};
+}
+function rqPreview(){
+  var box=document.getElementById('rq-preview');if(!box)return;
+  var x=readReq(),r=x.r,me=x.me;
+  document.getElementById('rq-half-wrap').hidden=!r.from||(r.from!==r.to);
+  document.getElementById('rq-send').disabled=!!(x.err||x.empty);
+  if(x.empty){var uy=usage(me,+sheetCtx.month.slice(0,4));box.className='preview';
+    box.innerHTML=sheetCtx.type==='H'?'You have <b>'+amt(Math.max(0,uy.left-uy.pending),me.unit)+'</b> available to request for '+sheetCtx.month.slice(0,4)+(uy.pending?' ('+amt(uy.pending,me.unit)+' tied up in requests awaiting approval)':'')+'. You can only pick days you’re rostered to work.':'Unpaid leave isn’t taken from your holiday. You can only pick days you’re rostered to work.';return}
+  if(x.err){box.className='preview err';box.textContent=x.err;return}
+  var a=reqAmount(me,r),y=+r.from.slice(0,4),u=usage(me,y);
+  box.className='preview';
+  var days=0;for(var s=r.from;s<=r.to;s=add(s,1))if(hrs(me.pattern[dow(s)])>0&&!isBH(s))days++;
+  box.innerHTML='<b>'+frange(r.from,r.to)+'</b><br>'+(r.type==='H'?'Uses <b>'+amt(a,me.unit)+'</b> ('+days+' working '+(days===1?'day':'days')+') · you’d have <b>'+amt(u.left-u.pending-a,me.unit)+'</b> left for '+y+' after this and any pending requests.'
+    :days+' unpaid working '+(days===1?'day':'days')+(me.unit==='hours'?' ('+num(a)+' hrs)':'')+' – not taken from your holiday.')+
+    (r.to.slice(0,4)!==r.from.slice(0,4)?'<br><span class="muted">Spans two holiday years – each year is charged for its own days.</span>':'');
+}
+function val(id){var el=document.getElementById(id);return el?el.value:''}
+
+function cellSheet(me,st,s){
+  var r=resolve(st,s),p=st.pattern[dow(s)],cur=r.code==='OFF'?'':r.code;
+  var e=state.entries[st.id+'|'+s];
+  var info=(p&&hrs(p)?'Rostered '+p.s+'–'+p.e+' ('+num(hrs(p))+' hrs)':'Not rostered this day')+(isBH(s)?' · Bank holiday':'');
+  var src=r.manual?'Set manually':r.req?'From approved request ('+frange(r.req.from,r.req.to)+')':r.pending?'Leave requested ('+frange(r.pending.from,r.pending.to)+') – awaiting approval':r.code==='BH'?'Bank holiday – booked automatically':'From shift pattern';
+  var t=['W','H','S','B','U'];
+  openSheet(head(esc(st.name),fd(s)+' '+s.slice(0,4)+' · '+info)+
+    '<div class="stack"><div class="note-box">Now: <b>'+TYPES[r.code]+(r.half?' (½ day '+r.half.toUpperCase()+')':'')+'</b> · '+src+'</div>'+
+    '<div class="type-grid" role="group" aria-label="Set day as">'+t.map(function(k){return '<button class="t-'+k+'" data-act="cellType" data-t="'+k+'" aria-pressed="'+(k===cur)+'">'+TYPES[k]+'<small>'+(k==='W'?'at work':k)+'</small></button>'}).join('')+'</div>'+
+    '<div class="form"><label class="field"><span>Length</span><select id="cl-half"><option value="">Full day</option><option value="am"'+(r.half==='am'?' selected':'')+'>Half day – morning</option><option value="pm"'+(r.half==='pm'?' selected':'')+'>Half day – afternoon</option></select></label>'+
+    '<label class="field"><span>Note <span class="muted">(managers only)</span></span><input id="cl-note" maxlength="120" value="'+esc(e?e.note:'')+'"></label></div>'+
+    '<div class="row"><button class="btn primary" data-act="cellSave">Save day</button>'+(e?'<button class="btn" data-act="cellClear">Reset to rota</button>':'')+
+    (r.req?'<button class="btn danger" data-act="cancelApproved" data-id="'+r.req.id+'">Cancel whole request</button>':'')+'</div>'+
+    '<p class="small muted" style="margin:0">Marking holiday here takes it from '+esc(first(st.name))+'’s allowance. Sick, bereavement and unpaid days don’t.</p></div>',
+    {kind:'cell',st:st.id,d:s,type:cur||'W'});
+}
+
+function staffSheet(id){
+  var gh=conn.mode==='github';
+  var st=id==='new'?{id:'new',name:'',email:'',dob:'',start:TODAY,leave:'',dept:'Production',role:'staff',managerId:'',baseDays:20,unit:'days',canReport:false,pattern:pat('prod')}:byId(id);
+  if(!st)return;
+  var depts=[];state.staff.forEach(function(s){if(depts.indexOf(s.dept)<0)depts.push(s.dept)});
+  var mgrs=state.staff.filter(function(s){return s.role!=='staff'&&s.id!==st.id});
+  var rows=ORDER.map(function(d){var p=st.pattern[d];
+    return '<label><input type="checkbox" id="pw-'+d+'"'+(p?' checked':'')+'>'+DAY[d]+'</label><input type="time" id="ps-'+d+'" value="'+(p?p.s:'08:00')+'"><input type="time" id="pe-'+d+'" value="'+(p?p.e:'16:00')+'"><input type="number" id="pb-'+d+'" min="0" step="5" value="'+(p?p.b:30)+'" aria-label="Break minutes"><span class="hrs mono small" id="ph-'+d+'"></span>'}).join('');
+  var pinFields=!gh?'':
+   '<label class="field"><span>'+(st.pinHash?'New PIN':'PIN')+' <span class="muted">(optional, 4–6 digits)</span></span><input id="sf-pin" type="text" inputmode="numeric" maxlength="6" autocomplete="off"><small>'+(st.pinHash?'Leave blank to keep their current PIN.':'Leave blank and they choose their own PIN the first time they sign in.')+'</small></label>'+
+   (st.pinHash?'<label class="field" style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" id="sf-pinreset"><span>Forgotten PIN: clear it so they choose a new one at next sign-in</span></label>':'<div></div>');
+  openSheet(head(id==='new'?'Add employee':esc(st.name),id==='new'?'':'Employee since '+fdy(st.start))+
+  '<div class="stack"><div class="form">'+
+   '<label class="field"><span>Full name</span><input id="sf-name" value="'+esc(st.name)+'" autocomplete="off"></label>'+
+   '<label class="field"><span>Email <span class="muted">(optional)</span></span><input id="sf-email" type="email" value="'+esc(st.email)+'" autocomplete="off"><small>For reference only. This version doesn’t send emails.</small></label>'+
+   '<label class="field"><span>Start date</span><input id="sf-start" type="date" value="'+st.start+'"></label>'+
+   '<label class="field"><span>Date of birth <span class="muted">(optional)</span></span><input id="sf-dob" type="date" value="'+esc(st.dob)+'"><small>Visible to admins only.</small></label>'+
+   '<label class="field"><span>Department</span><input id="sf-dept" list="dl-dept" value="'+esc(st.dept)+'"><datalist id="dl-dept">'+depts.map(function(d){return '<option value="'+esc(d)+'">'}).join('')+'</datalist></label>'+
+   '<label class="field"><span>Leaving date <span class="muted">(if known)</span></span><input id="sf-leave" type="date" value="'+esc(st.leave)+'"></label>'+
+   '<label class="field"><span>Access</span><select id="sf-role"><option value="staff"'+(st.role==='staff'?' selected':'')+'>Staff – book own leave</option><option value="manager"'+(st.role==='manager'?' selected':'')+'>Manager – approves their team</option><option value="admin"'+(st.role==='admin'?' selected':'')+'>Admin – everything</option></select></label>'+
+   '<label class="field"><span>Approved by</span><select id="sf-mgr"><option value="">—</option>'+mgrs.map(function(m){return '<option value="'+m.id+'"'+(m.id===st.managerId?' selected':'')+'>'+esc(m.name)+'</option>'}).join('')+'</select></label>'+
+   '<label class="field"><span>Base holiday (full-time days)</span><select id="sf-base">'+[20,25].concat([20,25].indexOf(+st.baseDays)<0?[+st.baseDays]:[]).map(function(n){return '<option'+(n===+st.baseDays?' selected':'')+'>'+n+'</option>'}).join('')+'</select><small>Plus bank holidays and long service.</small></label>'+
+   '<label class="field"><span>Holiday counted in</span><select id="sf-unit"><option value="days"'+(st.unit==='days'?' selected':'')+'>Days</option><option value="hours"'+(st.unit==='hours'?' selected':'')+'>Hours</option></select></label>'+
+   pinFields+
+   '<label class="field full" style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" id="sf-rep"'+(st.canReport?' checked':'')+'><span>Can see reports (e.g. accounts)</span></label>'+
+  '</div>'+
+  '<div class="stack" style="gap:10px"><div class="row between"><h3>Shift pattern</h3><span class="small muted mono" id="sf-week"></span></div>'+
+  '<div class="row" style="gap:6px">'+Object.keys(TEMPLATES).map(function(k){return '<button class="btn sm" data-act="tpl" data-t="'+k+'">'+TEMPLATES[k].label+'</button>'}).join('')+'</div>'+
+  '<div class="pat"><span class="h">Day</span><span class="h">Start</span><span class="h">Finish</span><span class="h">Break (min)</span><span class="h hrs">Hrs</span>'+rows+'</div></div>'+
+  '<div class="explain" id="sf-explain"></div>'+
+  '<div class="row between"><button class="btn primary" data-act="saveStaff">'+(id==='new'?'Add employee':'Save changes')+'</button>'+(id!=='new'&&id!==ui.me?'<button class="btn danger" data-act="delStaff">Remove employee</button>':'')+'</div></div>',
+  {kind:'staff',id:id},true);
+  staffPreview();
+}
+function readStaff(){
+  var o={name:val('sf-name').trim(),email:val('sf-email').trim(),start:val('sf-start'),dob:val('sf-dob'),dept:val('sf-dept').trim(),leave:val('sf-leave'),
+    role:val('sf-role'),managerId:val('sf-mgr'),baseDays:+val('sf-base'),unit:val('sf-unit'),canReport:document.getElementById('sf-rep').checked,pattern:[]};
+  for(var d=0;d<7;d++){o.pattern[d]=document.getElementById('pw-'+d).checked?{s:val('ps-'+d),e:val('pe-'+d),b:+val('pb-'+d)||0}:null}
+  return o;
+}
+function staffPreview(){
+  var el=document.getElementById('sf-explain');if(!el)return;
+  var o=readStaff();
+  for(var d=0;d<7;d++){var h=document.getElementById('ph-'+d);if(h)h.textContent=o.pattern[d]?num(hrs(o.pattern[d])):'–'}
+  var t=Object.assign({id:'tmp'},o);
+  document.getElementById('sf-week').textContent=num(weeklyHours(t))+' hrs · '+workDays(t)+' days/week';
+  if(!o.start){el.textContent='Add a start date to work out the allowance.';return}
+  el.innerHTML='<b>'+ui.year+' allowance:</b> '+esc(explain(t,ui.year))+'<br>'+esc(serviceLine(t,ui.year));
+}
+function tpl(k){var T=TEMPLATES[k];for(var d=0;d<7;d++){var on=T.days.indexOf(d)>-1;document.getElementById('pw-'+d).checked=on;
+  if(on){document.getElementById('ps-'+d).value=T.s;document.getElementById('pe-'+d).value=T.e;document.getElementById('pb-'+d).value=T.b}}staffPreview()}
+function pinSheet(me){
+  openSheet(head('Change your PIN',esc(me.name))+
+    '<div class="stack"><label class="field"><span>Current PIN</span><input id="cp-old" class="pin-in" type="password" inputmode="numeric" maxlength="6" autocomplete="off" data-enter="changePinGo"></label>'+
+    '<div class="form"><label class="field"><span>New PIN (4–6 digits)</span><input id="cp-new" class="pin-in" type="password" inputmode="numeric" maxlength="6" autocomplete="off" data-enter="changePinGo"></label>'+
+    '<label class="field"><span>New PIN again</span><input id="cp-new2" class="pin-in" type="password" inputmode="numeric" maxlength="6" autocomplete="off" data-enter="changePinGo"></label></div>'+
+    '<div class="preview err" id="cp-msg" hidden></div><button class="btn primary big" data-act="changePinGo">Save new PIN</button></div>',{kind:'pin'});
+}
+function copyText(text,okMsg,title){
+  var fallback=function(){openSheet(head(title||'Copy','Select all and copy')+'<textarea id="copy-out" rows="8" class="mono" style="font-size:12px" readonly>'+esc(text)+'</textarea>',{});var ta=document.getElementById('copy-out');ta.focus();ta.select()};
+  try{navigator.clipboard.writeText(text).then(function(){toast(okMsg)},fallback)}catch(err){fallback()}
+}
+
+/* ---------- toast ---------- */
+var toastEl=document.getElementById('toast'),toastT;
+function toast(m,ms){toastEl.textContent=m;toastEl.hidden=false;clearTimeout(toastT);toastT=setTimeout(function(){toastEl.hidden=true},ms||2600)}
+function armed(btn,label){if(btn.classList.contains('armed'))return true;btn.classList.add('armed');btn.dataset.orig=btn.textContent;btn.textContent=label;
+  setTimeout(function(){if(btn.isConnected){btn.classList.remove('armed');btn.textContent=btn.dataset.orig}},3500);return false}
+/* run a change, then close the sheet and redraw */
+function done(p,okMsg){return p.then(function(ok){if(!ok)return false;closeSheet();render();if(okMsg)toast(typeof okMsg==='function'?okMsg():okMsg);return true})}
+
+/* ---------- events ---------- */
+document.addEventListener('click',function(ev){
+  if(ev.target===sheet){closeSheet();return}
+  var t=ev.target.closest('[data-act]');if(!t)return;
+  var a=t.dataset.act,me=byId(ui.me),meId=ui.me;
+  switch(a){
+    case 'nav':ui.view=t.dataset.v;render();window.scrollTo(0,0);break;
+    case 'year':ui.year+=+t.dataset.n;render();break;
+    case 'month':ui.month=+t.dataset.n===0?TODAY.slice(0,7):shiftMonth(ui.month,+t.dataset.n);render();break;
+    case 'repTab':ui.repTab=t.dataset.t;render();break;
+    case 'close':closeSheet();break;
+    case 'refresh':if(!conn.busy)load(false);break;
+    case 'lock':setUser('');closeSheet();render();break;
+    case 'connSheet':openSheet(head('Connection','Where this device gets its data')+'<div class="stack">'+connPanel(false)+'</div>',{kind:'conn'});break;
+    case 'connSave':{var repo=val('cn-repo').trim(),br=val('cn-branch').trim()||'main',tok=val('cn-token').trim()||conn.token;
+      if(!repoOK(repo)){toast('Enter the data repo as owner/repo');return}
+      if(!tok){toast('Paste a GitHub token');return}
+      LS.set('repo',repo);LS.set('branch',br);LS.set('token',tok);location.reload();break}
+    case 'disconnect':if(!armed(t,'Tap again to disconnect'))return;LS.del('token');setUser('');location.reload();break;
+    case 'shareLink':{var url=location.href.split('#')[0]+'#token='+encodeURIComponent(conn.token)+'&repo='+encodeURIComponent(conn.repo)+(conn.branch!=='main'?'&branch='+encodeURIComponent(conn.branch):'');
+      copyText(url,'Share link copied – send it only to people who should use Rota2','Share link');break}
+    case 'setupGo':{var nm=val('su-name').trim(),dp=val('su-dept').trim()||'Operations',sd=val('su-start')||TODAY,p1=val('su-pin'),p2=val('su-pin2');
+      if(!nm){msg('su-msg','Enter your name.');return}
+      if(!pinOK(p1)){msg('su-msg','The PIN must be 4–6 digits.');return}
+      if(p1!==p2){msg('su-msg','The two PINs don’t match.');return}
+      if(conn.busy)return;conn.busy=true;setSync('busy','Saving…');
+      var nid=uid(),fresh=normalise({staff:[{id:nid,name:nm,email:'',dob:'',start:sd,leave:'',dept:dp,role:'admin',managerId:'',baseDays:25,unit:'days',canReport:true,pattern:pat('office'),pinHash:hashPin(nid,p1)}]});
+      fresh.updatedAt=new Date().toISOString();
+      GH.put(fresh,null,'Set up Rota2').then(function(sha){conn.busy=false;conn.sha=sha;state=fresh;setUser(nid);ui.view='staff';setSync('ok','Saved '+hhmm());render();toast('Rota2 is set up – add your staff next')},
+        function(e){conn.busy=false;if(e.conflict){load(false).then(function(){toast('Rota2 has already been set up – sign in instead',5000)})}else{setSync('err','Not saved');msg('su-msg','Not saved: '+e.message)}});
+      break}
+    case 'login':{var id=val('lg-who'),st=byId(id);
+      if(!st){msg('lg-msg','Choose your name.');return}
+      if(st.pinHash){
+        if(hashPin(id,val('lg-p'))===st.pinHash){setUser(id);ui.view='me';render();toast('Signed in as '+st.name)}
+        else{msg('lg-msg','PIN not recognised.');var pi=document.getElementById('lg-p');if(pi)pi.select()}
+      }else{
+        var n1=val('lg-p1'),n2=val('lg-p2');
+        if(!pinOK(n1)){msg('lg-msg','The PIN must be 4–6 digits.');return}
+        if(n1!==n2){msg('lg-msg','The two PINs don’t match.');return}
+        commit(function(){var s=byId(id);need(s,'That name is no longer on the staff list.');if(s.pinHash)throw bad('A PIN has already been set for '+s.name+'. Enter it to sign in.');s.pinHash=hashPin(id,n1)},'Set PIN')
+          .then(function(ok){if(ok){setUser(id);ui.view='me';render();toast('PIN saved – you’re signed in')}});
+      }
+      break}
+    case 'changePin':if(me)pinSheet(me);break;
+    case 'changePinGo':{var o1=val('cp-old'),c1=val('cp-new'),c2=val('cp-new2');
+      if(!me||hashPin(meId,o1)!==me.pinHash){msg('cp-msg','Current PIN not recognised.');return}
+      if(!pinOK(c1)){msg('cp-msg','The new PIN must be 4–6 digits.');return}
+      if(c1!==c2){msg('cp-msg','The two new PINs don’t match.');return}
+      done(commit(function(){var s=byId(meId);need(s);s.pinHash=hashPin(meId,c1)},'Change PIN'),'PIN changed');break}
+    case 'request':requestSheet(me);break;
+    case 'rqType':sheetCtx.type=t.dataset.t;t.parentNode.querySelectorAll('button').forEach(function(b){b.setAttribute('aria-pressed',String(b===t))});rqPreview();break;
+    case 'calMonth':sheetCtx.month=shiftMonth(sheetCtx.month,+t.dataset.n);renderCal();rqPreview();break;
+    case 'calDay':{var c=sheetCtx,dd=t.dataset.d;
+      if(c.stage===1&&dd>=c.from){c.to=dd;c.stage=0}else{c.from=dd;c.to=dd;c.stage=1}
+      renderCal();rqPreview();break}
+    case 'submitReq':{var x=readReq();if(x.err||x.empty){rqPreview();return}
+      var rec=Object.assign({id:uid(),staffId:meId,status:'pending',decidedBy:'',decidedAt:'',reason:'',created:TODAY},x.r);
+      ui.year=+rec.from.slice(0,4); /* show the year the request is in, so it appears in My requests */
+      done(commit(function(){var m=byId(meId);need(m,'You are no longer on the staff list.');var er=checkReq(m,rec);if(er)throw bad(er);state.requests.push(rec)},'Leave request'),
+        function(){var m=byId(meId);return 'Request sent to '+(m?approverName(m):'your manager')});break}
+    case 'cancelReq':{var rid=t.dataset.id;
+      done(commit(function(){var r=state.requests.find(function(q){return q.id===rid});if(!r||r.status!=='pending'||r.staffId!==meId)throw bad('That request has already been dealt with.');r.status='cancelled';r.decidedAt=''},'Leave request withdrawn'),'Request withdrawn');break}
+    case 'approve':{var aid=t.dataset.id;
+      done(commit(function(){var r=state.requests.find(function(q){return q.id===aid});if(!r||r.status!=='pending')throw bad('That request has already been dealt with.');need(canApprove(byId(meId),byId(r.staffId)));r.status='approved';r.decidedBy=meId;r.decidedAt=TODAY},'Leave approved'),'Approved');break}
+    case 'decline':{var r3=state.requests.find(function(q){return q.id===t.dataset.id}),s3=byId(r3.staffId);
+      openSheet(head('Decline request',esc(s3.name)+' · '+frange(r3.from,r3.to))+'<div class="stack"><label class="field"><span>Reason (shown to '+esc(first(s3.name))+')</span><textarea id="dc-reason" rows="3" placeholder="e.g. Too many of the team already off that week"></textarea></label><button class="btn danger armed big" data-act="declineGo">Decline request</button></div>',{kind:'decline',id:r3.id});break}
+    case 'declineGo':{var did=sheetCtx.id,why=val('dc-reason').trim();
+      done(commit(function(){var r=state.requests.find(function(q){return q.id===did});if(!r||r.status!=='pending')throw bad('That request has already been dealt with.');need(canApprove(byId(meId),byId(r.staffId)));r.status='declined';r.reason=why;r.decidedBy=meId;r.decidedAt=TODAY},'Leave declined'),'Request declined');break}
+    case 'cell':cellSheet(me,byId(t.dataset.s),t.dataset.d);break;
+    case 'cellType':sheetCtx.type=t.dataset.t;t.parentNode.querySelectorAll('button').forEach(function(b){b.setAttribute('aria-pressed',String(b===t))});break;
+    case 'cellSave':{var cd=sheetCtx.d,sid=sheetCtx.st,k=sid+'|'+cd,ty=sheetCtx.type,half=val('cl-half'),note=val('cl-note').trim();
+      done(commit(function(){var st2=byId(sid);need(st2,'That employee no longer exists.');need(canApprove(byId(meId),st2));
+        delete state.entries[k];var base=resolve(st2,cd);
+        if(!(ty===base.code&&!half&&!note&&!base.req))state.entries[k]={type:ty,half:half,note:note,by:meId}},'Rota day updated'),
+        function(){var s=byId(sid);return (s?first(s.name)+' · ':'')+fd(cd)+' saved'});break}
+    case 'cellClear':{var ck=sheetCtx.st+'|'+sheetCtx.d,csid=sheetCtx.st;
+      done(commit(function(){need(canApprove(byId(meId),byId(csid)));delete state.entries[ck]},'Rota day reset'),'Day reset to rota');break}
+    case 'cancelApproved':{if(!armed(t,'Tap again to cancel'))return;var xid=t.dataset.id;
+      done(commit(function(){var r=state.requests.find(function(q){return q.id===xid});need(r,'That request no longer exists.');need(canApprove(byId(meId),byId(r.staffId)));r.status='cancelled';r.decidedBy=meId;r.decidedAt=TODAY},'Leave cancelled'),'Request cancelled – days returned to allowance');break}
+    case 'csv':copyText(csv(t.dataset.k),'CSV copied – paste into Excel','Copy CSV');break;
+    case 'print':try{window.print()}catch(err){toast('Printing isn’t available here')}break;
+    case 'editStaff':staffSheet(t.dataset.id);break;
+    case 'tpl':tpl(t.dataset.t);break;
+    case 'saveStaff':{var o=readStaff(),eid=sheetCtx.id,isNew=eid==='new',newId=uid(),pin=val('sf-pin').trim(),rs=document.getElementById('sf-pinreset'),reset=!!(rs&&rs.checked);
+      if(!o.name){toast('Add a name');return} if(!o.start){toast('Add a start date');return} if(!o.dept){toast('Add a department');return}
+      if(!o.pattern.some(function(p){return p&&hrs(p)>0})){toast('Add at least one working day');return}
+      if(pin&&!pinOK(pin)){toast('The PIN must be 4–6 digits');return}
+      done(commit(function(){
+        need(byId(meId)&&byId(meId).role==='admin');
+        if(isNew){var n=Object.assign({id:newId,pinHash:pin?hashPin(newId,pin):''},o);state.staff.push(n)}
+        else{var s=byId(eid);need(s,'That employee no longer exists.');Object.assign(s,o);if(reset)s.pinHash='';if(pin)s.pinHash=hashPin(eid,pin)}
+        if(!state.staff.some(function(s){return s.role==='admin'}))throw bad('There must be at least one admin.');
+      },'Staff updated'),o.name+' saved');break}
+    case 'delStaff':{if(!armed(t,'Tap again to remove'))return;var rmid=sheetCtx.id;
+      done(commit(function(){
+        need(byId(meId)&&byId(meId).role==='admin');
+        state.staff=state.staff.filter(function(s){return s.id!==rmid});state.requests=state.requests.filter(function(r){return r.staffId!==rmid});
+        Object.keys(state.entries).forEach(function(k){if(k.indexOf(rmid+'|')===0)delete state.entries[k]});
+        state.staff.forEach(function(s){if(s.managerId===rmid)s.managerId=''});
+      },'Staff removed'),'Employee removed');break}
+    case 'saveSettings':{
+      var bh=val('set-bh').split(/\s+/).filter(function(x){return /^\d{4}-\d{2}-\d{2}$/.test(x)}).sort();
+      var nv={maxDays:+val('set-max')||0,serviceYears:+val('set-yrs')||0,bonusTiming:val('set-timing'),bhDays:+val('set-bhd')||0,bhMode:val('set-bhm'),rounding:val('set-round'),bankHolidays:bh};
+      done(commit(function(){need(byId(meId)&&byId(meId).role==='admin');Object.assign(state.settings,nv)},'Settings updated'),'Settings saved');break}
+    case 'reset':if(conn.mode!=='local')return;if(!armed(t,'Tap again to reset everything'))return;state=demo();save();render();toast('Demo data reset');break;
+  }
+});
+document.addEventListener('keydown',function(ev){
+  if(ev.key==='Escape'&&!sheet.hidden)closeSheet();
+  if(ev.key!=='Enter'||!ev.target.matches)return;
+  if(ev.target.matches('tr[data-act]'))ev.target.click();
+  else if(ev.target.dataset&&ev.target.dataset.enter){var b=document.querySelector('[data-act="'+ev.target.dataset.enter+'"]');if(b){ev.preventDefault();b.click()}}
+});
+document.addEventListener('change',function(ev){
+  var c=ev.target.dataset&&ev.target.dataset.change;
+  if(c==='who'){ui.me=ev.target.value;ui.dept='';render();toast('Now viewing as '+byId(ui.me).name)}
+  else if(c==='lgWho'){msg('lg-msg','');lgRender()}
+  else if(c==='dept'){ui.dept=ev.target.value;render()}
+  else if(c==='repMonth'&&ev.target.value){ui.repMonth=ev.target.value;render()}
+});
+document.addEventListener('input',function(ev){
+  if(!sheetCtx)return;
+  if(sheetCtx.kind==='req')rqPreview();
+  if(sheetCtx.kind==='staff')staffPreview();
+});
+
+/* ---------- start ---------- */
+if(conn.mode==='github'){
+  load(false);
+  setInterval(function(){if(quiet())load(true)},DEFAULTS.REFRESH_MS);
+  document.addEventListener('visibilitychange',function(){if(!document.hidden&&quiet())load(true)});
+}else render();
+})();
+</script>
+</body>
+</html>
