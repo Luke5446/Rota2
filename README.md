@@ -43,6 +43,7 @@ Dates are `YYYY-MM-DD`. Holiday year is January to December.
 
 ## Changelog
 
+- v0.4 (10 Dec 2026): bank holidays separate from the allowance by default and greyed out on the rota.
 - v0.3.1 (10 Dec 2026): clear message when the token cannot see or write to the data repo.
 - v0.3 (10 Dec 2026): renamed Rota2; shared data in a private GitHub repo, share link, name + PIN sign-in, first-run setup, change/reset PIN, auto refresh.
 - v0.2 (16 Sep 2026): prototype (Tibard Leave Planner).
