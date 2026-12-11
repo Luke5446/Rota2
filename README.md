@@ -43,6 +43,7 @@ Dates are `YYYY-MM-DD`. Holiday year is January to December.
 
 ## Changelog
 
+- v0.5 (11 Dec 2026): new absence types Paternity / maternity (P; colleagues see Absent) and Volunteer day (V; one paid day per person per year, requested and approved like holiday). Neither uses holiday allowance.
 - v0.4 (10 Dec 2026): bank holidays separate from the allowance by default and greyed out on the rota.
 - v0.3.1 (10 Dec 2026): clear message when the token cannot see or write to the data repo.
 - v0.3 (10 Dec 2026): renamed Rota2; shared data in a private GitHub repo, share link, name + PIN sign-in, first-run setup, change/reset PIN, auto refresh.
