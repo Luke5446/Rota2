@@ -43,6 +43,7 @@ Dates are `YYYY-MM-DD`. Holiday year is January to December.
 
 ## Changelog
 
+- v0.6 (11 Dec 2026): rota week view with coloured shift blocks grouped by department (month view kept as a toggle); managers see their own team plus the other managers, staff their own department, admins everyone.
 - v0.5 (11 Dec 2026): new absence types Paternity / maternity (P; colleagues see Absent) and Volunteer day (V; one paid day per person per year, requested and approved like holiday). Neither uses holiday allowance.
 - v0.4 (10 Dec 2026): bank holidays separate from the allowance by default and greyed out on the rota.
 - v0.3.1 (10 Dec 2026): clear message when the token cannot see or write to the data repo.
