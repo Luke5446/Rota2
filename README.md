@@ -43,6 +43,7 @@ Dates are `YYYY-MM-DD`. Holiday year is January to December.
 
 ## Changelog
 
+- v0.7.1 (11 Dec 2026): month view fits the whole month across the page on tablets and desktops.
 - v0.7 (11 Dec 2026): rota month view restyled as small coloured blocks per day to match the week view.
 - v0.6 (11 Dec 2026): rota week view with coloured shift blocks grouped by department (month view kept as a toggle); managers see their own team plus the other managers, staff their own department, admins everyone.
 - v0.5 (11 Dec 2026): new absence types Paternity / maternity (P; colleagues see Absent) and Volunteer day (V; one paid day per person per year, requested and approved like holiday). Neither uses holiday allowance.
