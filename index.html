@@ -12,7 +12,7 @@
   with a fine-grained token. With no token the app runs in demo mode (this browser only).
 
   Changelog
-  v0.5  2026-12-11  New absence type: Paternity / maternity leave (P). Does not use holiday allowance; colleagues see it as Absent.
+  v0.5  2026-12-11  New absence types: Paternity / maternity leave (P; colleagues see Absent) and Volunteer day (V; one paid day per person per year, requested and approved like holiday). Neither uses holiday allowance.
   v0.4  2026-12-10  Bank holidays are separate from the allowance by default and show greyed out on the rota for everyone.
   v0.3.1 2026-12-10 Clear message when the token cannot see or write to the data repo (was "no data yet" then "GitHub 404").
   v0.3  2026-12-10  Renamed Rota2. Shared data via a private GitHub data repo, share link for
@@ -30,7 +30,7 @@ img{max-width:100%}
   --bg:#F4F6F9; --surface:#FFFFFF; --surface-2:#F7F9FC; --ink:#1C2431; --muted:#6B7686; --line:#DFE4EC;
   --accent:#1F3864; --accent-ink:#FFFFFF; --accent-soft:#E3E9F3;
   --hol:#2F6DB5; --hol-soft:#DFEAF7; --sick:#C0392B; --sick-soft:#F7E1DE;
-  --ber:#6E4C9A; --ber-soft:#ECE4F5; --unp:#5A6474; --unp-soft:#E6EAF0; --par:#1F7A74; --par-soft:#DDF0EE;
+  --ber:#6E4C9A; --ber-soft:#ECE4F5; --unp:#5A6474; --unp-soft:#E6EAF0; --par:#1F7A74; --par-soft:#DDF0EE; --vol:#2E6B34; --vol-soft:#E1F1E2;
   --bh:#7A8494; --bh-soft:#E9ECF1; --ok:#1E7E46; --ok-soft:#DDF0E4; --bad:#C0392B; --bad-soft:#F7E1DE;
   --warn:#C2600A; --warn-soft:#FCEBD9; --shadow:0 10px 30px rgba(31,56,100,.16);
   --hdr:#1F3864; --hdr-ink:#FFFFFF;
@@ -140,6 +140,7 @@ input[type=checkbox]{width:18px;height:18px;accent-color:var(--accent)}
 .t-S{background:var(--sick-soft);color:var(--sick)}
 .t-B{background:var(--ber-soft);color:var(--ber)}
 .t-P{background:var(--par-soft);color:var(--par)}
+.t-V{background:var(--vol-soft);color:var(--vol)}
 .t-U{background:var(--unp-soft);color:var(--unp)}
 .t-BH{background:var(--bh-soft);color:var(--bh)}
 .t-A{background:var(--unp-soft);color:var(--unp)}
@@ -320,7 +321,7 @@ function sha256(ascii){
 function hashPin(id,pin){return sha256('rota2|'+id+'|'+pin)}
 function pinOK(p){return /^\d{4,6}$/.test(p)}
 
-var TYPES={W:'Working',H:'Holiday',S:'Sick',B:'Bereavement',P:'Paternity / maternity',U:'Unpaid leave',BH:'Bank holiday',OFF:'Not rostered',NA:'Not employed',A:'Absent'};
+var TYPES={W:'Working',H:'Holiday',S:'Sick',B:'Bereavement',P:'Paternity / maternity',V:'Volunteer day',U:'Unpaid leave',BH:'Bank holiday',OFF:'Not rostered',NA:'Not employed',A:'Absent'};
 var BH_EW=['2026-01-01','2026-04-03','2026-04-06','2026-05-04','2026-05-25','2026-08-31','2026-12-25','2026-12-28',
   '2027-01-01','2027-03-26','2027-03-29','2027-05-03','2027-05-31','2027-08-30','2027-12-27','2027-12-28'];
 var TEMPLATES={
@@ -755,7 +756,7 @@ VIEWS.approvals=function(me){
     var rostTxt=rost<cal?' <span class="muted">('+rost+' of '+cal+' days rostered'+(skip.length?' – not working '+skip.join(', '):'')+')</span>':'';
     return '<article class="panel req"><div class="row between"><div><h3>'+esc(st.name)+'</h3><div class="small muted">'+esc(st.dept)+' · requested '+fdy(r.created)+'</div></div>'+typePill(r.type,reqHalf(r))+'</div>'+
       '<div><b style="font-size:17px">'+frange(r.from,r.to)+'</b><div class="meta"><span>Uses <b>'+amt(a,st.unit)+'</b>'+rostTxt+'</span>'+
-      (r.type==='H'?'<span>Leaves <b style="color:'+(after<0?'var(--bad)':'inherit')+'">'+amt(after,st.unit)+'</b> for '+y+'</span>':'<span>Unpaid – not taken from allowance</span>')+
+      (r.type==='H'?'<span>Leaves <b style="color:'+(after<0?'var(--bad)':'inherit')+'">'+amt(after,st.unit)+'</b> for '+y+'</span>':'<span>'+(r.type==='V'?'Volunteer day (paid)':'Unpaid')+' – not taken from allowance</span>')+
       (r.note?'<span>“'+esc(r.note)+'”</span>':'')+'</div></div>'+
       '<div class="clash'+(c.names.length?'':' fine')+'">'+(c.names.length?'Also off in '+esc(st.dept)+': '+c.names.map(esc).join('; '):'Nobody else in '+esc(st.dept)+' is off')+
       (c.team>1?' · lowest cover: '+c.min+' of '+c.team+' in':'')+'</div>'+
@@ -804,10 +805,10 @@ VIEWS.rota=function(me){
     return '<tr><td class="nm"><b>'+esc(st.name)+'</b><span>'+esc(st.dept)+' · '+num(weeklyHours(st))+'h/wk</span></td>'+days.map(function(s){
       var r=resolve(st,s),code=r.code;
       if(!see&&(code==='S'||code==='B'||code==='P'||code==='U'))code='A';
-      var txt={H:'H',S:'S',B:'B',P:'P',U:'U',BH:'BH',A:'–',W:'',OFF:'',NA:''}[code];
+      var txt={H:'H',S:'S',B:'B',P:'P',V:'V',U:'U',BH:'BH',A:'–',W:'',OFF:'',NA:''}[code];
       if(r.half&&txt)txt='½'+txt;
       var cls='cell t-'+code+(r.pending?' pend':'');
-      if(r.pending)txt=r.pending.type==='U'?'U?':'H?';
+      if(r.pending)txt=r.pending.type==='H'?'H?':r.pending.type+'?';
       var p=st.pattern[dow(s)];
       var tip=esc(st.name)+' · '+fd(s)+' · '+TYPES[code]+(p&&hrs(p)?' · '+p.s+'–'+p.e:'')+(r.pending?' (leave requested)':'')+(see&&r.note?' · '+esc(r.note):'');
       if(edit&&code!=='NA')return '<td class="c"><button class="'+cls+'" data-act="cell" data-s="'+st.id+'" data-d="'+s+'" title="'+tip+'" aria-label="'+tip+'">'+txt+'</button></td>';
@@ -818,13 +819,13 @@ VIEWS.rota=function(me){
     '<div class="row"><button class="icon-btn" data-act="month" data-n="-1" aria-label="Previous month">‹</button><button class="btn sm" data-act="month" data-n="0">Today</button><button class="icon-btn" data-act="month" data-n="1" aria-label="Next month">›</button>'+
     '<select id="dept" data-change="dept" style="width:auto"><option value="all"'+(dept==='all'||!dept?' selected':'')+'>All departments</option>'+depts.map(function(d){return '<option'+(d===dept?' selected':'')+'>'+esc(d)+'</option>'}).join('')+'</select></div></div>'+
     '<div class="rota-scroll"><table class="rota"><thead>'+head+'</thead><tbody>'+(body||'<tr><td class="nm">No staff</td></tr>')+'</tbody></table></div>'+
-    '<div class="legend"><span><i class="sw" style="border:1px solid var(--line)"></i>Working</span><span><i class="sw off"></i>Not rostered</span><span><i class="sw t-H">H</i>Holiday</span><span><i class="sw t-S">S</i>Sick</span><span><i class="sw t-B">B</i>Bereavement</span><span><i class="sw t-P">P</i>Paternity / maternity</span><span><i class="sw t-U">U</i>Unpaid</span><span><i class="sw t-BH">BH</i>Bank holiday</span><span><i class="sw pend">?</i>Awaiting approval</span><span><i class="sw t-A">–</i>Absent (reason private)</span></div>'+
+    '<div class="legend"><span><i class="sw" style="border:1px solid var(--line)"></i>Working</span><span><i class="sw off"></i>Not rostered</span><span><i class="sw t-H">H</i>Holiday</span><span><i class="sw t-S">S</i>Sick</span><span><i class="sw t-B">B</i>Bereavement</span><span><i class="sw t-P">P</i>Paternity / maternity</span><span><i class="sw t-V">V</i>Volunteer day</span><span><i class="sw t-U">U</i>Unpaid</span><span><i class="sw t-BH">BH</i>Bank holiday</span><span><i class="sw pend">?</i>Awaiting approval</span><span><i class="sw t-A">–</i>Absent (reason private)</span></div>'+
     (me.role!=='staff'?'<p class="small muted" style="margin:0">Tap a day to mark someone sick, on bereavement or unpaid leave, or to change a day. Hover or long-press to see shift times.</p>':'<p class="small muted" style="margin:0">Colleagues’ sickness and other private absences show as “Absent”.</p>')+
   '</div>';
 };
 
 function monthStats(st,ym){
-  var o={H:[0,0],S:[0,0],B:[0,0],P:[0,0],U:[0,0],BH:[0,0]},det=[],cur=null;
+  var o={H:[0,0],S:[0,0],B:[0,0],P:[0,0],V:[0,0],U:[0,0],BH:[0,0]},det=[],cur=null;
   for(var d=1;d<=dim(ym);d++){
     var s=ym+'-'+pad(d),r=resolve(st,s);
     if(o[r.code]){
@@ -860,15 +861,15 @@ VIEWS.reports=function(me){
     return '<div class="stack">'+tabs+'<div class="row between"><div><div class="eyebrow">Holiday year</div><h2>Balances '+y+'</h2></div><div class="row no-print"><button class="icon-btn" data-act="year" data-n="-1" aria-label="Previous year">‹</button><button class="icon-btn" data-act="year" data-n="1" aria-label="Next year">›</button><button class="btn" data-act="csv" data-k="bal">Copy CSV</button><button class="btn" data-act="print">Print</button></div></div>'+
       '<div class="panel flush tbl-scroll"><table class="tbl"><thead><tr><th>Employee</th><th>Dept</th><th>Unit</th><th class="num">Full yrs</th><th class="num">Allowance</th><th class="num">Taken</th><th class="num">Booked</th><th class="num">Bank hols</th><th class="num">Pending</th><th class="num">Remaining</th></tr></thead><tbody>'+rows+'</tbody></table></div></div>';
   }
-  var ym=ui.repMonth,data=reportRows(ym),tot={H:0,S:0,B:0,P:0,U:0};
-  var rows2=data.map(function(x){['H','S','B','P','U'].forEach(function(k){tot[k]+=x.m.o[k][0]});
-    return '<tr><td><b>'+esc(x.st.name)+'</b></td><td>'+esc(x.st.dept)+'</td>'+cellNum(x.m.o.H,x.st)+cellNum(x.m.o.S,x.st)+cellNum(x.m.o.B,x.st)+cellNum(x.m.o.P,x.st)+cellNum(x.m.o.U,x.st)+cellNum(x.m.o.BH,x.st)+'</tr>'}).join('');
+  var ym=ui.repMonth,data=reportRows(ym),tot={H:0,S:0,B:0,P:0,V:0,U:0};
+  var rows2=data.map(function(x){['H','S','B','P','V','U'].forEach(function(k){tot[k]+=x.m.o[k][0]});
+    return '<tr><td><b>'+esc(x.st.name)+'</b></td><td>'+esc(x.st.dept)+'</td>'+cellNum(x.m.o.H,x.st)+cellNum(x.m.o.S,x.st)+cellNum(x.m.o.B,x.st)+cellNum(x.m.o.P,x.st)+cellNum(x.m.o.V,x.st)+cellNum(x.m.o.U,x.st)+cellNum(x.m.o.BH,x.st)+'</tr>'}).join('');
   var det=data.filter(function(x){return x.m.det.length}).map(function(x){
     return '<li><div class="grow"><b>'+esc(x.st.name)+'</b><div class="small">'+x.m.det.map(function(d){return '<span class="pill t-'+d.code+'" style="margin:3px 4px 0 0">'+TYPES[d.code]+(d.half?' ½':'')+' · '+frange(d.from,d.to)+'</span>'+(d.note?'<span class="muted">'+esc(d.note)+' </span>':'')}).join('')+'</div></div></li>'}).join('');
   return '<div class="stack">'+tabs+'<div class="row between"><div><div class="eyebrow">For accounts</div><h2>Absence · '+monthLabel(ym)+'</h2></div>'+
     '<div class="row no-print"><input type="month" id="repMonth" data-change="repMonth" value="'+ym+'" style="width:auto"><button class="btn" data-act="csv" data-k="month">Copy CSV</button><button class="btn" data-act="print">Print</button></div></div>'+
-    '<div class="panel flush tbl-scroll"><table class="tbl"><thead><tr><th>Employee</th><th>Dept</th><th class="num">Holiday</th><th class="num">Sick</th><th class="num">Bereavement</th><th class="num">Pat / mat</th><th class="num">Unpaid</th><th class="num">Bank hol</th></tr></thead><tbody>'+rows2+'</tbody>'+
-    '<tfoot><tr><td>Total days</td><td></td><td class="num">'+num(tot.H)+'</td><td class="num">'+num(tot.S)+'</td><td class="num">'+num(tot.B)+'</td><td class="num">'+num(tot.P)+'</td><td class="num">'+num(tot.U)+'</td><td></td></tr></tfoot></table></div>'+
+    '<div class="panel flush tbl-scroll"><table class="tbl"><thead><tr><th>Employee</th><th>Dept</th><th class="num">Holiday</th><th class="num">Sick</th><th class="num">Bereavement</th><th class="num">Pat / mat</th><th class="num">Volunteer</th><th class="num">Unpaid</th><th class="num">Bank hol</th></tr></thead><tbody>'+rows2+'</tbody>'+
+    '<tfoot><tr><td>Total days</td><td></td><td class="num">'+num(tot.H)+'</td><td class="num">'+num(tot.S)+'</td><td class="num">'+num(tot.B)+'</td><td class="num">'+num(tot.P)+'</td><td class="num">'+num(tot.V)+'</td><td class="num">'+num(tot.U)+'</td><td></td></tr></tfoot></table></div>'+
     '<p class="small muted" style="margin:0">Figures are days; hours are shown in brackets for staff whose holiday is in hours.</p>'+
     '<section class="panel flush"><div style="padding:14px 16px 6px"><h3>Detail</h3></div>'+(det?'<ul class="list">'+det+'</ul>':'<div class="empty">No absences recorded this month.</div>')+'</section></div>';
 };
@@ -879,9 +880,9 @@ function csv(k){
     var y=ui.year;lines.push(['Employee','Department','Unit','Full years service','Allowance','Taken','Booked','Bank holidays','Pending','Remaining'].join(','));
     state.staff.forEach(function(st){var u=usage(st,y);lines.push([st.name,st.dept,st.unit,fullYears(st,y),num(u.ent),num(u.taken),num(u.booked),num(u.bh),num(u.pending),num(u.left)].map(q).join(','))});
   }else{
-    lines.push(['Employee','Department','Holiday days','Holiday hrs','Sick days','Sick hrs','Bereavement days','Bereavement hrs','Unpaid days','Unpaid hrs','Bank hol days','Paternity/maternity days','Paternity/maternity hrs','Detail'].join(','));
+    lines.push(['Employee','Department','Holiday days','Holiday hrs','Sick days','Sick hrs','Bereavement days','Bereavement hrs','Unpaid days','Unpaid hrs','Bank hol days','Paternity/maternity days','Paternity/maternity hrs','Volunteer days','Volunteer hrs','Detail'].join(','));
     reportRows(ui.repMonth).forEach(function(x){var o=x.m.o;
-      lines.push([x.st.name,x.st.dept,num(o.H[0]),num(o.H[1]),num(o.S[0]),num(o.S[1]),num(o.B[0]),num(o.B[1]),num(o.U[0]),num(o.U[1]),num(o.BH[0]),num(o.P[0]),num(o.P[1]),
+      lines.push([x.st.name,x.st.dept,num(o.H[0]),num(o.H[1]),num(o.S[0]),num(o.S[1]),num(o.B[0]),num(o.B[1]),num(o.U[0]),num(o.U[1]),num(o.BH[0]),num(o.P[0]),num(o.P[1]),num(o.V[0]),num(o.V[1]),
         x.m.det.map(function(d){return TYPES[d.code]+(d.half?' (half)':'')+' '+d.from+(d.to!==d.from?' to '+d.to:'')}).join('; ')].map(q).join(','))});
   }
   return lines.join('\n');
@@ -926,7 +927,7 @@ function head(t,sub){return '<div class="sheet-head"><div><h2>'+t+'</h2>'+(sub?'
 function requestSheet(me){
   var start=TODAY<me.start?me.start:TODAY;
   openSheet(head('Request time off','Goes to '+esc(approverName(me))+' for approval')+
-  '<div class="stack"><div class="seg" role="group" aria-label="Type"><button data-act="rqType" data-t="H" aria-pressed="true">Holiday</button><button data-act="rqType" data-t="U" aria-pressed="false">Unpaid leave</button></div>'+
+  '<div class="stack"><div class="seg" role="group" aria-label="Type"><button data-act="rqType" data-t="H" aria-pressed="true">Holiday</button><button data-act="rqType" data-t="V" aria-pressed="false">Volunteer day</button><button data-act="rqType" data-t="U" aria-pressed="false">Unpaid leave</button></div>'+
   '<div><div class="small muted" id="rq-hint" style="margin-bottom:8px"></div><div id="rq-cal"></div></div>'+
   '<div class="form"><label class="field full" id="rq-half-wrap"><span>Length</span><select id="rq-half"><option value="">Full day</option><option value="am">Half day – morning</option><option value="pm">Half day – afternoon</option></select></label>'+
   '<label class="field full"><span>Note for your manager <span class="muted">(optional)</span></span><input id="rq-note" maxlength="120" placeholder="e.g. Family holiday"></label></div>'+
@@ -963,11 +964,21 @@ function renderCal(){
   document.getElementById('rq-hint').textContent=!c.from?'Tap your first day off.':c.stage===1?'Tap your last day off – or send now for just '+fd(c.from)+'.':'Tap a new day to start again.';
 }
 /* checks a request against the current data; used for the live preview and again at save time on the newest shared copy */
+/* one paid volunteer day per person per holiday year (requests awaiting approval count) */
+function volUsed(st,year){
+  var y=String(year);
+  if(state.requests.some(function(q){return q.staffId===st.id&&q.type==='V'&&(q.status==='pending'||q.status==='approved')&&q.from.slice(0,4)===y}))return true;
+  return Object.keys(state.entries).some(function(k){return k.indexOf(st.id+'|'+y)===0&&state.entries[k].type==='V'});
+}
 function checkReq(me,r){
   if(!r.from||!r.to)return '';
   if(blockReason(me,r.from)||blockReason(me,r.to))return 'Choose days you’re rostered to work.';
   for(var s=r.from;s<=r.to;s=add(s,1)){var q=reqOn(me.id,s);if(q)return 'You already have leave covering '+fd(s)+' – pick dates either side of it.';
     var e=state.entries[me.id+'|'+s];if(e&&e.type!=='W')return fd(s)+' is already recorded as '+TYPES[e.type].toLowerCase()+'.'}
+  if(r.type==='V'){
+    if(r.from!==r.to)return 'A volunteer day is a single day – pick one date.';
+    if(volUsed(me,+r.from.slice(0,4)))return 'You have already used or requested your volunteer day for '+r.from.slice(0,4)+'.';
+  }
   if(r.type==='H'){
     var per={};
     for(var ds=r.from;ds<=r.to;ds=add(ds,1)){if(isBH(ds))continue;var yk=ds.slice(0,4);per[yk]=(per[yk]||0)+dayVal(me,ds,reqHalf(r))}
@@ -989,12 +1000,13 @@ function rqPreview(){
   document.getElementById('rq-half-wrap').hidden=!r.from||(r.from!==r.to);
   document.getElementById('rq-send').disabled=!!(x.err||x.empty);
   if(x.empty){var uy=usage(me,+sheetCtx.month.slice(0,4));box.className='preview';
-    box.innerHTML=sheetCtx.type==='H'?'You have <b>'+amt(Math.max(0,uy.left-uy.pending),me.unit)+'</b> available to request for '+sheetCtx.month.slice(0,4)+(uy.pending?' ('+amt(uy.pending,me.unit)+' tied up in requests awaiting approval)':'')+'. You can only pick days you’re rostered to work.':'Unpaid leave isn’t taken from your holiday. You can only pick days you’re rostered to work.';return}
+    box.innerHTML=sheetCtx.type==='H'?'You have <b>'+amt(Math.max(0,uy.left-uy.pending),me.unit)+'</b> available to request for '+sheetCtx.month.slice(0,4)+(uy.pending?' ('+amt(uy.pending,me.unit)+' tied up in requests awaiting approval)':'')+'. You can only pick days you’re rostered to work.':sheetCtx.type==='V'?'One paid volunteer day a year. It isn’t taken from your holiday and needs your manager’s approval.':'Unpaid leave isn’t taken from your holiday. You can only pick days you’re rostered to work.';return}
   if(x.err){box.className='preview err';box.textContent=x.err;return}
   var a=reqAmount(me,r),y=+r.from.slice(0,4),u=usage(me,y);
   box.className='preview';
   var days=0;for(var s=r.from;s<=r.to;s=add(s,1))if(hrs(me.pattern[dow(s)])>0&&!isBH(s))days++;
   box.innerHTML='<b>'+frange(r.from,r.to)+'</b><br>'+(r.type==='H'?'Uses <b>'+amt(a,me.unit)+'</b> ('+days+' working '+(days===1?'day':'days')+') · you’d have <b>'+amt(u.left-u.pending-a,me.unit)+'</b> left for '+y+' after this and any pending requests.'
+    :r.type==='V'?'Paid volunteer day'+(r.half?' (half day)':'')+' – not taken from your holiday.'
     :days+' unpaid working '+(days===1?'day':'days')+(me.unit==='hours'?' ('+num(a)+' hrs)':'')+' – not taken from your holiday.')+
     (r.to.slice(0,4)!==r.from.slice(0,4)?'<br><span class="muted">Spans two holiday years – each year is charged for its own days.</span>':'');
 }
@@ -1005,7 +1017,7 @@ function cellSheet(me,st,s){
   var e=state.entries[st.id+'|'+s];
   var info=(p&&hrs(p)?'Rostered '+p.s+'–'+p.e+' ('+num(hrs(p))+' hrs)':'Not rostered this day')+(isBH(s)?' · Bank holiday':'');
   var src=r.manual?'Set manually':r.req?'From approved request ('+frange(r.req.from,r.req.to)+')':r.pending?'Leave requested ('+frange(r.pending.from,r.pending.to)+') – awaiting approval':r.code==='BH'?'Bank holiday – booked automatically':'From shift pattern';
-  var t=['W','H','S','B','P','U'];
+  var t=['W','H','S','B','P','V','U'];
   openSheet(head(esc(st.name),fd(s)+' '+s.slice(0,4)+' · '+info)+
     '<div class="stack"><div class="note-box">Now: <b>'+TYPES[r.code]+(r.half?' (½ day '+r.half.toUpperCase()+')':'')+'</b> · '+src+'</div>'+
     '<div class="type-grid" role="group" aria-label="Set day as">'+t.map(function(k){return '<button class="t-'+k+'" data-act="cellType" data-t="'+k+'" aria-pressed="'+(k===cur)+'">'+TYPES[k]+'<small>'+(k==='W'?'at work':k)+'</small></button>'}).join('')+'</div>'+
