@@ -19,7 +19,7 @@ Single-file app (`index.html`) for GitHub Pages. No backend and no Google Sheets
 1. In GitHub, create a fine-grained token: Settings, Developer settings, Fine-grained tokens. Repository access: only `rota2-data`. Permission: Contents, Read and write.
 2. Open the app, go to Settings, paste the token under Shared data and press Connect & reload.
 3. Fill in the first-time setup form (your name and a PIN). This creates `data/rota2.json`.
-4. Add staff under Staff. Leave the PIN blank and each person chooses their own the first time they sign in.
+4. Add staff under Staff and set a PIN for each person; they cannot sign in until you do, and can change it afterwards with the PIN link. (Settings > First sign-in can let people choose their own first PIN instead.)
 5. Settings, Copy share link, and send it to the managers who are testing.
 
 ## Limits of this test version
@@ -43,6 +43,7 @@ Dates are `YYYY-MM-DD`. Holiday year is January to December.
 
 ## Changelog
 
+- v0.9 (11 Dec 2026): first PIN must be set by an admin (setting `selfPin`, default off).
 - v0.8 (11 Dec 2026): search boxes on the Staff list and the Rota.
 - v0.7.1 (11 Dec 2026): month view fits the whole month across the page on tablets and desktops.
 - v0.7 (11 Dec 2026): rota month view restyled as small coloured blocks per day to match the week view.
