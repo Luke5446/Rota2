@@ -43,6 +43,7 @@ Dates are `YYYY-MM-DD`. Holiday year is January to December.
 
 ## Changelog
 
+- v0.9.1 (14 Dec 2026): admin's Approvals list and badge show only their own team; other managers' pending requests are in a separate fold-out.
 - v0.9 (11 Dec 2026): first PIN must be set by an admin (setting `selfPin`, default off).
 - v0.8 (11 Dec 2026): search boxes on the Staff list and the Rota.
 - v0.7.1 (11 Dec 2026): month view fits the whole month across the page on tablets and desktops.
